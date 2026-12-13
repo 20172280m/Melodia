@@ -131,6 +131,48 @@ class LyricParserTest {
     }
 
     @Test
+    fun `YRC单token汉字末尾带符号仍合并`() {
+        val yrc = "[0,1000](0,300,0)様'(300,0,0)（(300,0,0)よ(300,0,0)）(300,200,0)に"
+        val line = LyricParser.parseYrc(yrc).single()
+        assertEquals(listOf(WordInfo("様'（よ）に", 0, 500)), line.words)
+    }
+
+    @Test
+    fun `YRC连续注音词不级联吞并`() {
+        val singleKanji = "[0,2000](0,300,0)花(300,0,0)（(300,0,0)は(300,0,0)な(300,0,0)）" +
+            "(300,400,0)火(700,0,0)（(700,0,0)び(700,0,0)）(700,300,0)が"
+        assertEquals(
+            listOf(WordInfo("花（はな）", 0, 300), WordInfo("火（び）が", 300, 700)),
+            LyricParser.parseYrc(singleKanji).single().words
+        )
+
+        val compoundKanji = "[0,2000](0,200,0)恋(200,0,0)（(200,0,0)こ(200,0,0)い(200,0,0)）" +
+            "(200,200,0)花(400,200,0)火(600,0,0)（(600,0,0)は(600,0,0)な(600,0,0)び(600,0,0)）(600,300,0)が"
+        assertEquals(
+            listOf(WordInfo("恋（こい）", 0, 200), WordInfo("花火（はなび）が", 200, 700)),
+            LyricParser.parseYrc(compoundKanji).single().words
+        )
+    }
+
+    @Test
+    fun `YRC注音后存在明显气口时不并入后一字`() {
+        val yrc = "[0,3000](0,200,0)帰(200,0,0)（(200,0,0)か(200,0,0)）(1500,300,0)り"
+        assertEquals(
+            listOf(WordInfo("帰（か）", 0, 200), WordInfo("り", 1500, 300)),
+            LyricParser.parseYrc(yrc).single().words
+        )
+    }
+
+    @Test
+    fun `YRC回溯合并符号时保留前置汉字结束时间`() {
+        val yrc = "[0,1000](0,300,0)私(100,0,0)'(100,0,0)（(100,0,0)わ(100,0,0)）"
+        assertEquals(
+            listOf(WordInfo("私'（わ）", 0, 300)),
+            LyricParser.parseYrc(yrc).single().words
+        )
+    }
+
+    @Test
     fun `YRC非假名括号内容保持原样`() {
         val yrc = "[0,1000](0,200,0)天(200,300,0)（(500,300,0)啦(800,200,0)）"
         assertEquals(4, LyricParser.parseYrc(yrc).single().words.size)
