@@ -84,10 +84,13 @@ internal object EnDesktopStrings : DesktopStrings {
     override val closeActionTitle = "When Closing Main Window"
     override val closeActionMinimizeToTray = "Minimize to Tray"
     override val closeActionExit = "Exit Application"
+    override val closeActionTrayUnavailableHint = "No system tray service detected; minimize to tray is unavailable"
     override val autoStartTitle = "Launch on Startup"
     override val autoStartUnsupported = "Not supported on this OS"
     override val autoStartInstallerOnly = "Available in installed builds only"
     override val autoStartUpdateFailedToast = "Failed to update startup setting"
+    override val useSystemTitleBarTitle = "Use system title bar"
+    override val useSystemTitleBarSubtitle = "Show window manager decorations and title bar (recreates main window immediately)"
 
     // 全局快捷键与媒体键
     override val hotkeysCategory = "Shortcuts"

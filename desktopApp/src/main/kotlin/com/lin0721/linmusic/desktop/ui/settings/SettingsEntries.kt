@@ -98,6 +98,7 @@ import com.lin0721.linmusic.desktop.ui.nowplaying.SupportedInfoCards
 import com.lin0721.linmusic.desktop.ui.player.PlayerSlider
 import com.lin0721.linmusic.desktop.ui.shell.LocalDesktopNavigator
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
+import com.lin0721.linmusic.desktop.ui.tray.isTraySupported
 import com.lin0721.linmusic.desktop.ui.update.openInBrowser
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -498,6 +499,8 @@ internal fun settingsEntries(
     val cardLayout by common.fullPlayerCardLayout.collectAsState()
     val playerButtonLayout by common.playerButtonLayout.collectAsState()
     val closeAction by desktop.closeAction.collectAsState()
+    val useSystemTitleBar by desktop.useSystemTitleBar.collectAsState()
+    val isLinux = System.getProperty("os.name").orEmpty().startsWith("Linux", ignoreCase = true)
     val renderBackend by desktop.renderBackend.collectAsState()
     val lyricStyle by desktop.desktopLyricStyle.collectAsState()
     val lyricLocked by desktop.desktopLyricLocked.collectAsState()
@@ -1274,10 +1277,15 @@ internal fun settingsEntries(
         add(
             rowEntry(
                 "closeAction", SettingsCategory.System, S.desktop.closeActionTitle,
+                subtitle = if (isTraySupported) null else S.desktop.closeActionTrayUnavailableHint,
                 keywords = listOf(S.common.close, S.desktop.kwTrayLabel, S.common.logoutShort, S.desktop.windowMinimizeDesc)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CloseOption(S.desktop.closeActionMinimizeToTray, closeAction == CloseAction.TRAY) {
+                    CloseOption(
+                        label = S.desktop.closeActionMinimizeToTray,
+                        selected = closeAction == CloseAction.TRAY,
+                        enabled = isTraySupported
+                    ) {
                         desktop.updateCloseAction(CloseAction.TRAY)
                     }
                     CloseOption(S.desktop.closeActionExit, closeAction == CloseAction.EXIT) {
@@ -1286,6 +1294,19 @@ internal fun settingsEntries(
                 }
             }
         )
+        if (isLinux) {
+            add(
+                rowEntry(
+                    "useSystemTitleBar",
+                    SettingsCategory.System,
+                    S.desktop.useSystemTitleBarTitle,
+                    subtitle = S.desktop.useSystemTitleBarSubtitle,
+                    keywords = listOf(S.desktop.useSystemTitleBarTitle, "titlebar", "decoration", "标题栏", "边框")
+                ) {
+                    SettingSwitch(useSystemTitleBar, onChange = desktop::updateUseSystemTitleBar)
+                }
+            )
+        }
         add(
             SettingsEntry(
                 key = "autoStart",
@@ -2010,17 +2031,22 @@ private fun cacheLimitLabel(bytes: Long): String =
 private fun formatSeconds(ms: Int): String = if (ms % 1000 == 0) AppI18n.current.desktop.crossfadeSeconds("${ms / 1000}") else AppI18n.current.desktop.crossfadeSeconds("${ms / 1000.0}")
 
 @Composable
-private fun CloseOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun CloseOption(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(end = 12.dp),
+        Modifier.clip(RoundedCornerShape(4.dp)).clickable(enabled = enabled, onClick = onClick).padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(
             selected = selected,
             onClick = onClick,
+            enabled = enabled,
             colors = RadioButtonDefaults.colors(selectedColor = DesktopColors.Accent, unselectedColor = DesktopColors.TextGray)
         )
-        Text(label, color = DesktopColors.TextPrimary, fontSize = 14.sp)
+        Text(
+            label,
+            color = if (enabled) DesktopColors.TextPrimary else DesktopColors.TextGray,
+            fontSize = 14.sp
+        )
     }
 }
 
