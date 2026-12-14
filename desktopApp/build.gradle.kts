@@ -289,6 +289,8 @@ compose.desktop {
         )
         // 主窗口销毁后需反射清理 AWT 残留的焦点窗口引用
         jvmArgs("--add-opens=java.desktop/java.awt=ALL-UNNAMED")
+        // 启动时反射设置 X11 WM_CLASS；Windows 版 JDK 无此包
+        if (isLinux) jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         // 发布版打包时用 ProGuard 裁掉未使用的类（图标库等体积大头）
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -482,7 +484,10 @@ afterEvaluate {
             field.set(this, customProvider)
         }
         if (isLinux && targetFormat == TargetFormat.Deb) {
-            freeArgs.addAll("--linux-package-deps", "libmpv2")
+            freeArgs.addAll(
+                "--linux-package-deps",
+                "libmpv2, libpulse0, libx11-6, libxext6, fonts-noto-cjk, xdg-utils"
+            )
         }
     }
     // ProGuard 改写类文件却保留签名清单会导致摘要校验失败，同时剔除纯元数据占位 JAR、非当前平台原生库与冷门 ICU 数据
