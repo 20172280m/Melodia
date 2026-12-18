@@ -499,23 +499,6 @@ afterEvaluate {
             task.name.startsWith("createDistributable") || task.name.startsWith("createReleaseDistributable") ||
             (task.name.startsWith("package") && task.name != "packageReleaseZip")
     }.configureEach { dependsOn(prepareNativeResources) }
-    // Windows 应用目录分发产物包含独立卸载程序
-    if (isWindows) {
-        tasks.matching { it.name.startsWith("createDistributable") || it.name.startsWith("createReleaseDistributable") }.configureEach {
-            dependsOn(buildUninstaller)
-            doLast {
-                val uninstallerSrc = layout.projectDirectory.file("native/uninstall.exe").asFile
-                if (uninstallerSrc.isFile) {
-                    listOf("main", "main-release").forEach { variant ->
-                        val melodiaDir = layout.buildDirectory.dir("compose/binaries/$variant/app/Melodia").get().asFile
-                        if (melodiaDir.isDirectory) {
-                            uninstallerSrc.copyTo(File(melodiaDir, "uninstall.exe"), overwrite = true)
-                        }
-                    }
-                }
-            }
-        }
-    }
     tasks.withType<AbstractJPackageTask>().configureEach {
         dependsOn(createCompressedRuntimeImage)
         runtimeImage.set(createCompressedRuntimeImage.flatMap { it.destinationDir })
@@ -526,7 +509,7 @@ afterEvaluate {
             val uninstallerIco = layout.projectDirectory.file("icons/uninstall.ico")
             // 覆盖 jpackage 同名资源，英文系统下也用 936 代码页
             val englishStrings = layout.projectDirectory.file("packaging/windows/MsiInstallerStrings_en.wxl")
-            val targetDir = layout.buildDirectory.dir("compose/tmp/resources").get()
+            val targetDir = layout.buildDirectory.dir("compose/tmp/msi-resources").get()
             val customProvider = project.provider {
                 // 缺任何一项都会打出不带卸载程序的 MSI，直接失败
                 val missing = listOf(customWxs, uninstallerExe, uninstallerIco, englishStrings).map { it.asFile }.filterNot { it.isFile }
@@ -543,9 +526,8 @@ afterEvaluate {
                 englishStrings.asFile.copyTo(File(dir, englishStrings.asFile.name), overwrite = true)
                 targetDir
             }
-            val field = AbstractJPackageTask::class.java.getDeclaredField("jpackageResources")
-            field.isAccessible = true
-            field.set(this, customProvider)
+            // Compose 1.13 起打安装包时不再传 --resource-dir，改为显式追加
+            freeArgs.addAll(customProvider.map { listOf("--resource-dir", it.asFile.absolutePath) })
         }
         if (isLinux && targetFormat == TargetFormat.Deb) {
             // jpackage 参数文件不加引号，值里不能有空格
@@ -566,9 +548,8 @@ afterEvaluate {
                 template.copyTo(File(dir, template.name), overwrite = true)
                 targetDir
             }
-            val field = AbstractJPackageTask::class.java.getDeclaredField("jpackageResources")
-            field.isAccessible = true
-            field.set(this, customProvider)
+            // Compose 1.13 起打安装包时不再传 --resource-dir，改为显式追加
+            freeArgs.addAll(customProvider.map { listOf("--resource-dir", it.asFile.absolutePath) })
         }
     }
     // ProGuard 改写类文件却保留签名清单会导致摘要校验失败，同时剔除纯元数据占位 JAR、非当前平台原生库与冷门 ICU 数据
@@ -598,8 +579,12 @@ afterEvaluate {
 // 免安装版：把发布版程序目录打成 zip
 val packageReleaseZip by tasks.registering(Zip::class) {
     onlyIf { isWindows }
-    dependsOn("createReleaseDistributable")
+    dependsOn("createReleaseDistributable", buildUninstaller)
     from(layout.buildDirectory.dir("compose/binaries/main-release/app"))
+    // 卸载程序只放进免安装包；MSI 复用同一应用目录，由 main.wxs 单独安装
+    from(buildUninstaller.flatMap { it.outputBinary }) {
+        into("Melodia")
+    }
     // 保留真实修改时间
     isPreserveFileTimestamps = true
     archiveFileName.set("Melodia-v$desktopVersion-windows-x64.zip")
