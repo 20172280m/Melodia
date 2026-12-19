@@ -6,7 +6,9 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/ShuiGongYU/Melodia?style=flat-square&color=blue)](https://github.com/ShuiGongYU/Melodia/releases)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS-green?style=flat-square)](https://github.com/ShuiGongYU/Melodia/releases)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-purple?style=flat-square)](https://kotlinlang.org)
+[![Downloads](https://img.shields.io/github/downloads/ShuiGongYU/Melodia/total?style=flat-square&color=orange)](https://github.com/ShuiGongYU/Melodia/releases)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org)
+[![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.13-4285F4?style=flat-square&logo=jetpackcompose)](https://www.jetbrains.com/compose-multiplatform/)
 [![License](https://img.shields.io/badge/License-GPLv3-green?style=flat-square)](LICENSE)
 
 [官网](https://shuigongyu.github.io/Melodia/) · [插件格式](https://shuigongyu.github.io/Melodia/docs/plugin-format/) · [皮肤格式](https://shuigongyu.github.io/Melodia/docs/skin-format/)
@@ -58,7 +60,9 @@
   - Android：`release.apk`
   - Windows x64：`setup.exe` 安装包或免安装 `zip`
   - Linux x64 / arm64：`deb`（Debian / Ubuntu 系）或 `AppImage`（通用）
-  - macOS 12+：Apple Silicon 选 `macos-arm64.dmg`，Intel 选 `macos-x64.dmg`；未经 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中放行
+  - macOS 12+：Apple Silicon 选 `macos-arm64.dmg`，Intel 选 `macos-x64.dmg`
+    - 打开 dmg 后把 Melodia 拖入「应用程序」并弹出安装盘，不要直接在 dmg 里运行，否则每次启动都会被拦截
+    - 安装包未经 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中点击「仍要打开」，或执行一次 `xattr -dr com.apple.quarantine /Applications/Melodia.app`；每次升级后需重新执行
 - **蓝奏云**：https://wware.lanzn.com/b01gic8ioj 密码:cem2
 - **缺陷与建议**：[GitHub Issues](https://github.com/ShuiGongYU/Melodia/issues)
 - **交流 QQ 群也可以下载**：`331832966`
@@ -81,7 +85,7 @@
 |---|---|---|
 | `shared` | Kotlin Multiplatform（Android + 桌面 JVM） | 数据模型、网络与原生加密（网易云、酷狗）、多平台账号与统一数据模型、各业务域 `data` / `domain`、跨平台 ViewModel 与展示逻辑、播放器抽象 `PlaybackController` 及心动模式 / 漫游 / 私人FM 等特殊播放控制 |
 | `app` | Android 应用 | Jetpack Compose 界面、Media3 播放、下载、本地音乐、识曲、悬浮与系统歌词、预见式返回等 Android 专属能力 |
-| `desktopApp` | Compose Desktop 应用（Windows / Linux） | 桌面窗口与界面、libmpv 播放、托盘、系统媒体控制（Windows SMTC / Linux MPRIS）与全局快捷键、桌面歌词、插件运行时；系统能力经平台接口接入 |
+| `desktopApp` | Compose Desktop 应用（Windows / Linux / macOS） | 桌面窗口与界面、libmpv 播放、托盘、系统媒体控制（Windows SMTC / Linux MPRIS / macOS 系统播放卡片）与全局快捷键、桌面歌词、插件运行时；系统能力经平台接口接入 |
 | `plugin-api` / `plugin-sample` | Kotlin JVM 库 / 示例插件 | 插件对外接口与数据模型，以及一个可直接参考的示例插件 |
 | `baselineprofile` | Android 测试模块 | 生成 Baseline Profile，优化 Android 冷启动与滚动性能 |
 
@@ -122,9 +126,9 @@ desktopApp/src/main/kotlin/com/lin0721/linmusic/desktop/
 ├── di/                          # Koin 模块、按系统选择平台实现、构造界面所需的依赖集合
 ├── app/                         # 启动基础设施：日志、崩溃处理、单实例、数据目录、缓存迁移、窗口位置
 ├── data/                        # 桌面偏好（含音乐库快捷入口）、音乐库偏好、下载、图片加载等数据层实现
-├── platform/                    # 系统能力接口（媒体会话、全局热键、开机自启、窗口效果、网页登录、系统对话框）
+├── platform/                    # 系统能力接口（媒体会话、全局热键、开机自启、窗口效果、显示器缩放、网页登录、系统对话框）
 │   ├── windows/                 # Windows 实现：Win32 热键、SMTC 桥接、DWM 窗口样式、注册表
-│   ├── linux/                   # Linux 实现：MPRIS、SNI 托盘、Portal / X11 全局热键、XDG 自启动、PulseAudio 采样
+│   ├── linux/                   # Linux 实现：MPRIS、SNI 托盘、Portal / X11 全局热键、XDG 自启动、PulseAudio 采样、Hyprland 窗口控制、多显示器缩放探测
 │   ├── macos/                   # macOS 实现：系统播放卡片、媒体键、窗口外观、Dock 与浏览器查找
 │   └── fallback/                # 尚未适配系统的空实现，界面据此隐藏对应入口
 ├── player/                      # libmpv 的 JNA 绑定与 PlaybackController 实现
@@ -164,7 +168,7 @@ Repository 边界统一产出 Kotlin `Result<T>`，异常类型抽象为领域�
 - **JDK**：Java 21（推荐 Eclipse Temurin 21）
 - **Gradle**：9.3+（项目内置 Gradle Wrapper 9.3.1）
 - **Android Gradle Plugin (AGP)**：9.1.1+
-- **Android SDK**：Compile / Target SDK 36，Min SDK 26 (Android 8.0+)
+- **Android SDK**：Compile SDK 37.1，Target SDK 36，Min SDK 26 (Android 8.0+)
 - **IDE**：Android Studio Ladybug (2024.2.1) 或更高版本
 - **桌面端（仅在需要运行或打包时）**：
   - 64 位 Windows 10 及以上
@@ -173,6 +177,8 @@ Repository 边界统一产出 Kotlin `Result<T>`，异常类型抽象为领域�
   - 打包安装程序需安装 [WiX Toolset 3.14](https://github.com/wixtoolset/wix3/releases) 并将其 `bin` 目录加入 `PATH`（用于生成内嵌在 `setup.exe` 中的 MSI），安装与卸载程序同样由 CMake 编译；打包所用 JDK 21 由 Gradle 工具链自动下载
 - **桌面端 Linux（仅在需要运行或打包时）**：
   - x64 或 arm64，GNOME / KDE / Hyprland 等 X11 或 Wayland 桌面
+  - Wayland 下经 XWayland 运行；多显示器混合缩放时按 Hyprland / Sway / GNOME 的显示器配置自动补偿界面比例
+  - NVIDIA 显卡 + XWayland 下透明窗口默认降级为不透明，可在「设置 → 界面与歌词 → 强制透明窗口」中开启
   - 系统需安装 libmpv（Debian / Ubuntu 为 `libmpv2`，Arch 为 `mpv`）与 PulseAudio 或 PipeWire-Pulse；托盘、媒体控制与全局热键经 D-Bus 接入
   - 打包 deb 需要 `dpkg-deb` 与 `fakeroot`；AppImage 额外需要 `appimagetool`，并用 `packaging/linux/build-libmpv.sh` 编译内置的精简 libmpv
   - 不需要 Android SDK，构建时加 `--configure-on-demand` 跳过 `:app` 的配置
