@@ -92,8 +92,12 @@ data class LibraryItem(
     val lastPlayTime: Long = 0,
     val platform: MusicPlatform = MusicPlatform.NETEASE,
     val entityId: String = id,
-    val overlayLikedHeart: Boolean = false
+    val overlayLikedHeart: Boolean = false,
+    val overlayRankIcon: Boolean = false
 )
+
+// 听歌排行封面取近一周排行第一首，type 取值同 loadUserRecord
+private const val RANK_COVER_RECORD_TYPE = 1
 
 enum class LibraryFilter {
     PLAYLIST, ALBUM, ARTIST
@@ -222,6 +226,7 @@ class LibraryViewModel(
     private var latestUnifiedEntries: Map<PlaylistId, List<PlaylistUnifiedEntry>> = emptyMap()
     private var latestCoverMeta: Map<PlaylistId, PlaylistCoverMeta> = emptyMap()
     private val recentPlayTimesFlow = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val rankCoverFlow = MutableStateFlow("")
     private val kugouRecentCoverFlow = MutableStateFlow("")
 
     init {
@@ -407,6 +412,7 @@ class LibraryViewModel(
         lastLoadedKugouKey = kugouAccount?.accountId?.canonical
         lastToastedArtistsError = null
         recentPlayTimesFlow.value = emptyMap()
+        rankCoverFlow.value = ""
         kugouRecentCoverFlow.value = ""
 
         libraryLoadJob?.cancel()
@@ -418,14 +424,19 @@ class LibraryViewModel(
                         .getOrNull()?.getOrNull().orEmpty()
                     recentPlayTimesFlow.value = recent.associate { it.id.toString() to it.playTime }
                 }
+                launch {
+                    val records = runCatchingCancellable { libraryRepository.getUserRecord(profile.uid, RANK_COVER_RECORD_TYPE).first() }
+                        .getOrNull()?.getOrNull().orEmpty()
+                    rankCoverFlow.value = records.firstOrNull()?.track?.al?.picUrl.orEmpty()
+                }
                 combine(
                     listStore.observeUserPlaylists(accountId),
                     listStore.observeFavoriteArtists(accountId),
                     listStore.observeCollectedAlbums(accountId),
                     listStore.observeUserSubcount(accountId),
-                    combine(recentPlayTimesFlow, AppI18n.stringsFlow) { recentPlayTimes, _ -> recentPlayTimes }
-                ) { playlistsSnap, artistsSnap, albumsSnap, subcountSnap, recentPlayTimes ->
-                    NeteaseLibrarySnapshotBundle(playlistsSnap, artistsSnap, albumsSnap, subcountSnap, recentPlayTimes)
+                    combine(recentPlayTimesFlow, rankCoverFlow, AppI18n.stringsFlow) { recentPlayTimes, rankCover, _ -> recentPlayTimes to rankCover }
+                ) { playlistsSnap, artistsSnap, albumsSnap, subcountSnap, (recentPlayTimes, rankCover) ->
+                    NeteaseLibrarySnapshotBundle(playlistsSnap, artistsSnap, albumsSnap, subcountSnap, recentPlayTimes, rankCover)
                 }.collect { bundle ->
                     applyNeteaseSnapshots(profile, bundle)
                 }
@@ -476,7 +487,8 @@ class LibraryViewModel(
         val artists: Snapshot<List<UnifiedArtist>>,
         val albums: Snapshot<List<UnifiedCollectedAlbum>>,
         val subcount: Snapshot<UnifiedUserSubcount>,
-        val recentPlayTimes: Map<String, Long>
+        val recentPlayTimes: Map<String, Long>,
+        val rankCoverUrl: String = ""
     )
 
     private data class KugouLibrarySnapshotBundle(
@@ -568,7 +580,7 @@ class LibraryViewModel(
             id = "-2",
             title = libStrings.listenRankTitle,
             subtitle = libStrings.listenRankSubtitle,
-            coverUrl = "",
+            coverUrl = bundle.rankCoverUrl,
             type = LibraryItemType.PLAYLIST,
             updateTime = 0L,
             trackCount = 0,
@@ -577,7 +589,8 @@ class LibraryViewModel(
             isOwnedByMe = true,
             lastPlayTime = bundle.recentPlayTimes["-2"] ?: 0L,
             platform = MusicPlatform.NETEASE,
-            entityId = "-2"
+            entityId = "-2",
+            overlayRankIcon = bundle.rankCoverUrl.isNotBlank()
         )
         if (mappedPlaylists.isNotEmpty()) {
             mappedPlaylists.add(1, recordPlaylist)

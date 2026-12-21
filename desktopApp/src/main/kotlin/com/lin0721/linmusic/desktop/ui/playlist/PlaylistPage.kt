@@ -884,7 +884,8 @@ private fun PlaylistHero(
             onClick = playlist.coverImgUrl.takeIf { it.isNotBlank() }?.let { url ->
                 { bounds -> navigator.openCoverPreview(sizedCoverUrl(url, 400) ?: url, playlist.name, bounds) }
             },
-            overlayLikedHeart = overlayLikedHeart
+            overlayLikedHeart = overlayLikedHeart,
+            overlayRankIcon = playlist.id == LISTEN_RANK_ID
         )
         Column(Modifier.weight(1f).padding(start = HeaderPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

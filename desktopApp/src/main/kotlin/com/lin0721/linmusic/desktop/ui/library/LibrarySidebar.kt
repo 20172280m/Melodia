@@ -1050,7 +1050,8 @@ private fun LibraryRow(item: LibraryItem, onClick: () -> Unit) {
             48.dp,
             modifier = Modifier.libraryCoverElement(item.id),
             shape = coverShape(item),
-            overlayLikedHeart = item.overlayLikedHeart
+            overlayLikedHeart = item.overlayLikedHeart,
+            overlayRankIcon = item.overlayRankIcon
         )
         Column(Modifier.padding(start = 12.dp)) {
             Text(
@@ -1131,7 +1132,8 @@ private fun LibraryCoverTile(item: LibraryItem, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).libraryCoverElement(item.id),
                 shape = shape,
                 requestSize = GridCoverRequestSize,
-                overlayLikedHeart = item.overlayLikedHeart
+                overlayLikedHeart = item.overlayLikedHeart,
+                overlayRankIcon = item.overlayRankIcon
             )
         }
     }
@@ -1146,7 +1148,8 @@ private fun LibraryCard(item: LibraryItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).libraryCoverElement(item.id),
             shape = coverShape(item),
             requestSize = GridCoverRequestSize,
-            overlayLikedHeart = item.overlayLikedHeart
+            overlayLikedHeart = item.overlayLikedHeart,
+            overlayRankIcon = item.overlayRankIcon
         )
         Text(
             item.title,
