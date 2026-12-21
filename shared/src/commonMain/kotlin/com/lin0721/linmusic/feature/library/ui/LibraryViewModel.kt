@@ -561,9 +561,29 @@ class LibraryViewModel(
                 platform = MusicPlatform.NETEASE,
                 entityId = playlistIdStr
             )
-        }
+        }.toMutableList()
 
         val libStrings = AppI18n.current.library
+        val recordPlaylist = LibraryItem(
+            id = "-2",
+            title = libStrings.listenRankTitle,
+            subtitle = libStrings.listenRankSubtitle,
+            coverUrl = "",
+            type = LibraryItemType.PLAYLIST,
+            updateTime = 0L,
+            trackCount = 0,
+            playCount = 0,
+            isLikedSongs = false,
+            isOwnedByMe = true,
+            lastPlayTime = bundle.recentPlayTimes["-2"] ?: 0L,
+            platform = MusicPlatform.NETEASE,
+            entityId = "-2"
+        )
+        if (mappedPlaylists.isNotEmpty()) {
+            mappedPlaylists.add(1, recordPlaylist)
+        } else {
+            mappedPlaylists.add(recordPlaylist)
+        }
 
         val prevSuccess = _uiState.value as? LibraryUiState.Success
         val mappedArtists = if (artists != null) {
@@ -798,10 +818,10 @@ class LibraryViewModel(
             LibraryFilter.ARTIST -> list.filter { it.type == LibraryItemType.ARTIST }
         }
 
-        // 歌单二级筛选：我创建的 / 他人创建的（"我喜欢的音乐"视为我的）
+        // 歌单二级筛选：我创建的 / 他人创建的（"我喜欢的音乐"与"听歌排行"视为我的）
         if (filter == LibraryFilter.PLAYLIST && ownerFilter != null) {
             list = list.filter { item ->
-                val ownedByMe = item.isOwnedByMe || item.isLikedSongs
+                val ownedByMe = item.isOwnedByMe || item.isLikedSongs || item.id == "-2"
                 if (ownerFilter == LibraryPlaylistOwnerFilter.MINE) ownedByMe else !ownedByMe
             }
         }

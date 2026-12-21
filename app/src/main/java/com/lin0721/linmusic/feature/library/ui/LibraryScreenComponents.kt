@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.SubcomposeAsyncImage
 import com.lin0721.linmusic.core.i18n.S
+import com.lin0721.linmusic.core.i18n.strings.LibraryStrings
 import com.lin0721.linmusic.core.ui.components.CoverPlaceholder
 import com.lin0721.linmusic.core.ui.components.MelodiaButton
 import com.lin0721.linmusic.core.ui.components.toSizedCoverUrl
@@ -59,6 +60,10 @@ import com.lin0721.linmusic.core.ui.icons.Close
 import com.lin0721.linmusic.core.ui.icons.PushPin
 import com.lin0721.linmusic.core.ui.icons.Lock
 import com.lin0721.linmusic.core.ui.icons.Menu
+
+// 听歌排行统计无固定曲目数，不拼接歌曲数
+private fun playlistSubtitle(lib: LibraryStrings, item: LibraryItem): String =
+    if (item.id == "-2") item.subtitle else lib.itemSubtitleWithCount(item.subtitle, item.trackCount)
 
 // ────────────────────────────────────────────────────────────────────────────
 // 分类筛选胶囊行：默认（未筛选）展示全部胶囊；选中某个胶囊后仅保留该胶囊，
@@ -352,7 +357,7 @@ fun LibraryItemRow(
 
                 Text(
                     text = when (item.type) {
-                        LibraryItemType.PLAYLIST -> lib.itemSubtitleWithCount(item.subtitle, item.trackCount)
+                        LibraryItemType.PLAYLIST -> playlistSubtitle(lib, item)
                         else -> item.subtitle
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -520,7 +525,7 @@ fun DraggablePlaylistRow(
                     )
                 }
                 Text(
-                    text = lib.itemSubtitleWithCount(item.subtitle, item.trackCount),
+                    text = playlistSubtitle(lib, item),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     maxLines = 1,
