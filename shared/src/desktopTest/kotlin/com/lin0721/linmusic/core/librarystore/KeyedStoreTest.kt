@@ -6,8 +6,8 @@ import com.lin0721.linmusic.core.cache.FakeOnlineState
 import com.lin0721.linmusic.core.cache.MetadataCache
 import com.lin0721.linmusic.core.cache.testMetadataCache
 import com.lin0721.linmusic.core.network.AppError
-import com.lin0721.linmusic.core.preferences.PreferencesStores
 import com.lin0721.linmusic.core.source.MusicPlatform
+import com.lin0721.linmusic.feature.podcast.ui.InMemoryPreferencesStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -374,17 +374,18 @@ class KeyedStoreTest {
 
     @Test
     fun `账号或主平台切换清空内存层并取消进行中的刷新`() = runBlocking {
-        val prefs = UserPreferences(PreferencesStores.get(File(dir, "user.preferences_pb")))
+        val prefs = UserPreferences(InMemoryPreferencesStore())
         prefs.upsertPlatformAccount(
             StoredAccount(uid = 100L, nickname = "A", platform = MusicPlatform.NETEASE),
             activate = true
         )
-        val coordinator = LibraryStoreCoordinator(prefs, storeScope)
-        delay(100)
+        val coordinator = testLibraryStoreCoordinator(prefs, storeScope)
         val gate = CompletableDeferred<Unit>()
+        val slowStarted = CompletableDeferred<Unit>()
         var cancelled = false
         val store = createStore(coordinator = coordinator) { key ->
             if (key == "slow") {
+                slowStarted.complete(Unit)
                 try {
                     gate.await()
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -398,7 +399,8 @@ class KeyedStoreTest {
         val fastFlow = store.observe("fast")
         waitUntil { fastFlow.value.data }
         val slowFlow = store.observe("slow")
-        waitUntil { if (slowFlow.value.isRefreshing) true else null }
+        // isRefreshing 先于请求执行发布，须等请求真正开始
+        withTimeout(3_000L) { slowStarted.await() }
 
         // 切换到另一个账号触发清空
         prefs.upsertPlatformAccount(
