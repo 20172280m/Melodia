@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/cover.png" alt="Melodia" />
 
-参考 Spotify UI 构建的现代化第三方音乐客户端，支持网易云音乐与酷狗音乐账号。
+参考 Spotify UI 构建的现代化第三方音乐客户端，支持网易云音乐、酷狗音乐以及qq音乐账号。
 
 
 [![GitHub Release](https://img.shields.io/github/v/release/ShuiGongYU/Melodia?style=flat-square&color=blue)](https://github.com/ShuiGongYU/Melodia/releases)
