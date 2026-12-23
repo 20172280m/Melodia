@@ -13,7 +13,7 @@ import com.lin0721.linmusic.core.player.data.SongPlaybackInfo
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.source.MusicPlatform
 
-// QQ 音乐平台播放提供者：明文 vkey 播放直链、歌词复用 QqLyricsClient、详情尺寸推算可用音质
+// QQ 音乐平台播放提供者：vkey 播放直链、歌词复用 QqLyricsClient、详情尺寸推算可用音质
 class QqPlaybackProvider(
     private val playbackService: QqPlaybackService,
     private val lyricsClient: QqLyricsClient = QqLyricsClient(),
@@ -35,12 +35,17 @@ class QqPlaybackProvider(
         }
         return playbackService.getSongUrl(
             songMid = trackId.rawId,
-            quality = preferredQuality
+            quality = preferredQuality,
+            allowEncrypted = meta?.allowEncrypted ?: true
         ).map { urlResult ->
             SongPlaybackInfo(
                 url = urlResult.url,
                 isFreeTrial = false,
-                level = urlResult.unifiedQuality.neteaseCode
+                level = urlResult.unifiedQuality.neteaseCode,
+                encrypted = urlResult.encrypted,
+                ekey = urlResult.ekey,
+                encryptedFileSize = urlResult.encryptedFileSize,
+                audioLength = urlResult.audioLength
             )
         }
     }

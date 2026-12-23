@@ -181,6 +181,7 @@ import com.lin0721.linmusic.core.ui.theme.LocalMelodiaPlayerPanelAtStart
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.player.FfmpegInstallPrompt
+import com.lin0721.linmusic.core.player.component.NativeComponentState
 import com.lin0721.linmusic.core.player.ffmpeg.FfmpegCatalogInfo
 import com.lin0721.linmusic.core.player.ffmpeg.FfmpegComponentManager
 import com.lin0721.linmusic.core.player.ffmpeg.FfmpegComponentState
@@ -1770,7 +1771,7 @@ fun MelodiaApp() {
                 componentState = ffmpegState,
                 catalogInfo = ffmpegCatalogInfo,
                 onDownloadOrRetry = {
-                    if (ffmpegState !is FfmpegComponentState.Downloading) {
+                    if (ffmpegState !is NativeComponentState.Downloading) {
                         ffmpegDownloadJob = scope.launch {
                             try {
                                 if (ffmpegComponentManager.installOrUpdate()) {
@@ -1802,7 +1803,7 @@ private fun FfmpegInstallPromptDialog(
     onCancel: () -> Unit
 ) {
     val common = S.common
-    val isDownloading = componentState is FfmpegComponentState.Downloading
+    val isDownloading = componentState is NativeComponentState.Downloading
     val sizeText = catalogInfo.remoteSizeBytes?.let(::formatComponentSize)
 
     AlertDialog(
@@ -1823,7 +1824,7 @@ private fun FfmpegInstallPromptDialog(
                     lineHeight = 20.sp
                 )
                 when (componentState) {
-                    is FfmpegComponentState.Downloading -> {
+                    is NativeComponentState.Downloading -> {
                         val progress = componentState.progress
                         if (progress != null) {
                             LinearProgressIndicator(
@@ -1848,7 +1849,7 @@ private fun FfmpegInstallPromptDialog(
                             )
                         }
                     }
-                    is FfmpegComponentState.Failed -> {
+                    is NativeComponentState.Failed -> {
                         Text(
                             text = componentState.reason,
                             color = MelodiaColors.Error,
@@ -1866,8 +1867,8 @@ private fun FfmpegInstallPromptDialog(
                 onClick = onDownloadOrRetry
             ) {
                 val actionText = when (componentState) {
-                    is FfmpegComponentState.Downloading -> common.downloading
-                    is FfmpegComponentState.Failed -> common.retry
+                    is NativeComponentState.Downloading -> common.downloading
+                    is NativeComponentState.Failed -> common.retry
                     else -> common.download
                 }
                 Text(

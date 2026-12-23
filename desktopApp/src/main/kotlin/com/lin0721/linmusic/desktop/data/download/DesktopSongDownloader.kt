@@ -1,5 +1,8 @@
 package com.lin0721.linmusic.desktop.data.download
 
+import com.lin0721.linmusic.core.decrypt.DecryptSession
+import com.lin0721.linmusic.core.decrypt.EncryptedAudioDecryptor
+import com.lin0721.linmusic.core.decrypt.UnavailableAudioDecryptor
 import com.lin0721.linmusic.core.download.BatchEnqueueResult
 import com.lin0721.linmusic.core.download.DownloadQueueGate
 import com.lin0721.linmusic.core.download.DownloadRecord
@@ -23,6 +26,7 @@ import com.lin0721.linmusic.core.player.PlatformPlaybackRouter
 import com.lin0721.linmusic.core.player.data.PlaybackRepository
 import com.lin0721.linmusic.core.plugin.PluginTrackQuery
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
+import com.lin0721.linmusic.core.qq.QqConfig
 import com.lin0721.linmusic.core.source.MusicPlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +102,7 @@ class DesktopSongDownloader(
         downgradeFallbackEnabled = { settingsPreferences.downloadFallbackHighestQuality.first() }
     ),
     private val platformPlaybackRouter: PlatformPlaybackRouter? = null,
+    private val decryptorProvider: () -> EncryptedAudioDecryptor = { UnavailableAudioDecryptor },
     private val platformEnablement: PlatformEnablement = PlatformEnablement(settingsPreferences)
 ) : SongDownloader {
 
@@ -490,13 +495,28 @@ class DesktopSongDownloader(
         if (source.notBetterThan(existing)) throw NonRetryableException(PLUGIN_NOT_BETTER)
         if (source.fromPlugin) AppLogger.i(TAG, "官方下载链接不可用，改用插件下载源 trackId=${effectiveTrackId.canonical}")
         val extension = source.encodeType
+        val expectedSize = if (source.encrypted) source.audioLength ?: 0L else source.size
+        val decryptor = if (source.encrypted) decryptorProvider() else null
+        val ekey = source.ekey
+        if (decryptor != null && (!decryptor.isAvailable || ekey.isNullOrEmpty() || expectedSize <= 0L)) {
+            throw NonRetryableException(AppI18n.current.desktop.encryptedAudioDownloaderUnavailable)
+        }
+        val headers = if (source.encrypted) QqConfig.encryptedStreamHeaders(source.headers) else source.headers
 
         val directory = resolveDirectory(batchLabel, track)
         tempDir.mkdirs()
-        val partial = File(tempDir, "dl_${songId}_${level}_${source.size}.part")
+        val partial = File(tempDir, "dl_${songId}_${level}_${expectedSize}.part")
         val staged = File(tempDir, "dl_${songId}_${System.currentTimeMillis()}.$extension")
         try {
-            downloadToFile(partial, source.url, source.size, source.headers, onProgress)
+            // 会话紧贴下载打开，前面建目录等步骤抛错时不会泄漏原生句柄
+            val session = if (decryptor != null && !ekey.isNullOrEmpty()) {
+                decryptor.open(ekey) ?: throw NonRetryableException(AppI18n.current.desktop.encryptedAudioDownloaderSessionFailed)
+            } else {
+                null
+            }
+            session.use { decryptSession ->
+                downloadToFile(partial, source.url, expectedSize, headers, onProgress, decryptSession)
+            }
             moveFile(partial, staged)
             runCatching { writeTags(staged, track) }
                 .onFailure { AppLogger.w(TAG, "写入标签失败，跳过 songId=$songId", it) }
@@ -564,13 +584,14 @@ class DesktopSongDownloader(
         return File(directory, unique)
     }
 
-    // 有断点且服务端支持 Range 时续传，写满预期大小才算完成
+    // 有断点且服务端支持 Range 时续传，写满预期大小才算完成；加密流按绝对偏移原地解密并按 audioLength 截断
     private suspend fun downloadToFile(
         file: File,
         url: String,
         expectedSize: Long,
         headers: Map<String, String>,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        decryptSession: DecryptSession? = null
     ) = withContext(Dispatchers.IO) {
         val existing = if (file.exists()) file.length() else 0L
         if (expectedSize > 0 && existing == expectedSize) return@withContext
@@ -579,7 +600,13 @@ class DesktopSongDownloader(
             .url(url)
             .apply {
                 headers.forEach { (name, value) -> header(name, value) }
-                if (resumeFrom > 0) header("Range", "bytes=$resumeFrom-")
+                if (resumeFrom > 0 && decryptSession != null && expectedSize > 0) {
+                    header("Range", "bytes=$resumeFrom-${expectedSize - 1}")
+                } else if (resumeFrom > 0) {
+                    header("Range", "bytes=$resumeFrom-")
+                } else if (decryptSession != null && expectedSize > 0) {
+                    header("Range", "bytes=0-${expectedSize - 1}")
+                }
             }
             .build()
         client.newCall(request).execute().use { response ->
@@ -589,7 +616,13 @@ class DesktopSongDownloader(
                 contentRangeStart(response.header("Content-Range")) == resumeFrom
             val start = if (append) resumeFrom else 0L
             val bodyLength = body.contentLength()
-            val total = if (bodyLength > 0) start + bodyLength else expectedSize
+            val total = if (decryptSession != null && expectedSize > 0) {
+                expectedSize
+            } else if (bodyLength > 0) {
+                start + bodyLength
+            } else {
+                expectedSize
+            }
             var written = start
             var lastPercent = -1
             FileOutputStream(file, append).use { out ->
@@ -597,8 +630,12 @@ class DesktopSongDownloader(
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
+                        val remaining = if (decryptSession != null && expectedSize > 0) expectedSize - written else Long.MAX_VALUE
+                        if (remaining <= 0L) break
+                        val toRead = minOf(buffer.size.toLong(), remaining).toInt()
+                        val read = input.read(buffer, 0, toRead)
                         if (read == -1) break
+                        decryptSession?.decrypt(written, buffer, 0, read)
                         out.write(buffer, 0, read)
                         written += read
                         if (total > 0) {

@@ -58,6 +58,7 @@ import com.lin0721.linmusic.desktop.data.CacheLimits
 import com.lin0721.linmusic.desktop.data.DesktopCacheManager
 import com.lin0721.linmusic.desktop.data.DesktopPreferences
 import com.lin0721.linmusic.desktop.player.cache.AudioCache
+import com.lin0721.linmusic.desktop.player.decrypt.LocalDecryptProxy
 import com.lin0721.linmusic.desktop.player.mpv.MpvAudioInfo
 import com.lin0721.linmusic.desktop.player.mpv.MpvEngine
 import com.lin0721.linmusic.desktop.player.mpv.mergePlaybackQuality
@@ -118,11 +119,17 @@ private class CrossfadePlan(
     val songId: Long,
     val fadeMs: Long,
     val url: String,
-    val declaredLevel: String? = null
+    val declaredLevel: String? = null,
+    val proxyToken: String? = null
 )
 
 // record 为空表示本地文件或缓存命中，非空表示联网播放时录制缓存
-private class Playback(val url: String, val record: RecordRequest?, val declaredLevel: String? = null)
+private class Playback(
+    val url: String,
+    val record: RecordRequest?,
+    val declaredLevel: String? = null,
+    val proxyToken: String? = null
+)
 
 class MpvPlaybackController(
     private val repository: PlaybackRepository,
@@ -145,6 +152,7 @@ class MpvPlaybackController(
     private val dlnaCastManager: DlnaCastManager? = null,
     private val podcastProgressPreferences: PodcastProgressPreferences? = null,
     private val equalizerRepository: EqualizerRepository? = null,
+    private val localDecryptProxy: LocalDecryptProxy? = null,
     private val platformEnablement: PlatformEnablement = PlatformEnablement(settingsPreferences)
 ) : DesktopPlaybackController, MpvEngine.Listener {
 
@@ -757,6 +765,7 @@ class MpvPlaybackController(
         _currentPosition.value = 0L
         if (kept == null) {
             engine.stop()
+            releaseCurrentProxyToken()
             loadedSongId = null
             loadedTrackId = null
             _nowPlaying.value = null
@@ -780,6 +789,7 @@ class MpvPlaybackController(
         _playWhenReady.value = false
         _isPlaying.value = false
         engine.stop()
+        releaseCurrentProxyToken()
         loadedSongId = null
         loadedTrackId = null
         _nowPlaying.value = null
@@ -1018,6 +1028,8 @@ class MpvPlaybackController(
             }
         }
         engine.release()
+        releaseAllProxyTokens()
+        localDecryptProxy?.close()
     }
 
     override fun onPositionChanged(positionMs: Long) {
@@ -1283,7 +1295,7 @@ class MpvPlaybackController(
                 castItemToSession(dlna, item, startMs, playWhenReady, knownUrl, knownDeclaredLevel)
                 return@launch
             }
-            val playback = knownUrl?.let { Playback(it, null, knownDeclaredLevel) } ?: resolvePlayback(item).getOrElse { error ->
+            val playback = knownLocalPlayback(knownUrl, knownDeclaredLevel) ?: resolvePlayback(item).getOrElse { error ->
                 AppLogger.w(TAG, "取播放地址失败 songId=${item.songId}", error)
                 val failMsg = if (item.external != null || item.effectivePlatform.usesPlatformRepository) {
                     error.message?.takeIf { it.isNotBlank() } ?: AppI18n.current.desktop.playbackTrackNoSource(item.title)
@@ -1293,8 +1305,22 @@ class MpvPlaybackController(
                 handleFailure(failMsg)
                 return@launch
             }
-            loadToLocalEngine(item, playback, startMs, fadeInMs, paused = !playWhenReady)
+            try {
+                loadToLocalEngine(item, playback, startMs, fadeInMs, paused = !playWhenReady)
+            } catch (e: Throwable) {
+                // 令牌尚未交给当前播放就中断时自行注销，避免解密会话泄漏
+                if (playback.proxyToken != currentProxyToken) localDecryptProxy?.unregister(playback.proxyToken)
+                throw e
+            }
         }
+    }
+
+    // 中转地址只能沿用当前令牌重载，令牌已失效时返回 null 改为重新取链
+    private fun knownLocalPlayback(knownUrl: String?, declaredLevel: String?): Playback? {
+        knownUrl ?: return null
+        if (localDecryptProxy?.isProxyUrl(knownUrl) != true) return Playback(knownUrl, null, declaredLevel)
+        val token = currentProxyToken ?: return null
+        return Playback(knownUrl, null, declaredLevel, proxyToken = token)
     }
 
     private suspend fun loadToLocalEngine(
@@ -1313,6 +1339,8 @@ class MpvPlaybackController(
         loadedSongId = item.songId
         loadedTrackId = item.effectiveTrackId
         loadedUrl = playback.url
+        val oldToken = currentProxyToken
+        currentProxyToken = playback.proxyToken
         // 从中途起播录不出完整文件
         engine.load(
             playback.url,
@@ -1322,6 +1350,9 @@ class MpvPlaybackController(
             fadeInMs = fadeInMs,
             paused = paused
         )
+        if (oldToken != null && oldToken != currentProxyToken) {
+            localDecryptProxy?.unregister(oldToken)
+        }
         beginReporting(item)
         prefetchRoaming(item.songId)
         saveState()
@@ -1347,6 +1378,7 @@ class MpvPlaybackController(
             val shouldPlay = _playWhenReady.value
 
             engine.stop()
+            releaseCurrentProxyToken()
             loadedSongId = null
             loadedTrackId = null
             loadedUrl = null
@@ -1444,8 +1476,9 @@ class MpvPlaybackController(
         knownUrl: String? = null,
         knownDeclaredLevel: String? = null
     ) {
-        var currentPlayback = knownUrl?.let { Playback(it, null, knownDeclaredLevel) }
-            ?: resolvePlayback(item).getOrElse { error ->
+        val usableKnownUrl = knownUrl?.takeIf { localDecryptProxy?.isProxyUrl(it) != true }
+        var currentPlayback = usableKnownUrl?.let { Playback(it, null, knownDeclaredLevel) }
+            ?: resolvePlayback(item, forDlna = true).getOrElse { error ->
                 AppLogger.w(TAG, "DLNA 取播放地址失败 songId=${item.songId}", error)
                 val failMsg = if (item.external != null || item.effectivePlatform.usesPlatformRepository) {
                     error.message?.takeIf { it.isNotBlank() } ?: AppI18n.current.desktop.playbackTrackNoSource(item.title)
@@ -1492,7 +1525,7 @@ class MpvPlaybackController(
                         skipToNextAfterDlnaFailure()
                         return
                     }
-                    val downgraded = resolvePlayback(item, maxQualityLevel = nextLevel).getOrNull()
+                    val downgraded = resolvePlayback(item, maxQualityLevel = nextLevel, forDlna = true).getOrNull()
                     if (downgraded == null) {
                         _messages.tryEmit(DlnaQualityLadder.SKIP_TOAST_MESSAGE)
                         skipToNextAfterDlnaFailure()
@@ -1591,7 +1624,11 @@ class MpvPlaybackController(
         }
     }
 
-    private fun buildPlaybackTrackMeta(item: QueueItem, source: PlaySource? = playbackQueue.playSource.value): PlaybackTrackMeta {
+    private fun buildPlaybackTrackMeta(
+        item: QueueItem,
+        source: PlaySource? = playbackQueue.playSource.value,
+        allowEncrypted: Boolean = true
+    ): PlaybackTrackMeta {
         val ext = item.external
         val effectiveKugouMeta = item.kugouMeta ?: if (item.effectivePlatform == MusicPlatform.KUGOU) {
             val hash = ext?.hash?.trim()?.takeIf { it.isNotEmpty() } ?: item.effectiveTrackId.rawId
@@ -1606,12 +1643,17 @@ class MpvPlaybackController(
             albumName = ext?.albumName.orEmpty(),
             durationMs = ext?.durationMs ?: 0L,
             kugouMeta = effectiveKugouMeta,
-            playSource = source
+            playSource = source,
+            allowEncrypted = allowEncrypted
         )
     }
 
     // 队列项自带直链时直接使用；平台曲目优先官方路由并支持换源/试听回退；其余外部平台经换源解析；否则按网易云歌曲 id 解析
-    private suspend fun resolvePlayback(item: QueueItem, maxQualityLevel: String? = null): Result<Playback> {
+    private suspend fun resolvePlayback(
+        item: QueueItem,
+        maxQualityLevel: String? = null,
+        forDlna: Boolean = false
+    ): Result<Playback> {
         if (maxQualityLevel == null) {
             item.localUri?.takeIf { it.isNotBlank() }?.let { return Result.success(Playback(it, null)) }
         }
@@ -1622,30 +1664,84 @@ class MpvPlaybackController(
             val rawQuality = maxQualityLevel ?: settingsPreferences.wifiQuality.first()
             val preferredQuality = UnifiedAudioQuality.fromNeteaseCode(rawQuality)
                 ?: UnifiedAudioQuality.EXHIGH
-            val meta = buildPlaybackTrackMeta(item)
-            val officialResult = platformPlaybackRouter.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
+            val meta = buildPlaybackTrackMeta(item, allowEncrypted = !forDlna)
+            val officialResult = platformPlaybackRouter!!.resolvePlayback(item.effectiveTrackId, preferredQuality, meta)
             val officialInfo = officialResult.getOrNull()
             if (officialInfo != null && officialInfo.url.isNotBlank() && !officialInfo.isFreeTrial) {
-                if (loudnessEnabled) officialInfo.loudness?.let {
-                    loudnessMeter.remember(item.effectiveTrackId, it, LoudnessSource.NETEASE)
+                if (officialInfo.encrypted) {
+                    val registered = if (!forDlna) registerEncryptedPlayback(officialInfo) else null
+                    if (registered != null) {
+                        if (loudnessEnabled) officialInfo.loudness?.let {
+                            loudnessMeter.remember(item.effectiveTrackId, it, LoudnessSource.NETEASE)
+                        }
+                        return Result.success(
+                            Playback(
+                                url = registered.proxyUrl,
+                                record = null,
+                                declaredLevel = officialInfo.level,
+                                proxyToken = registered.token
+                            )
+                        )
+                    }
+                    // 加密结果不能直接交给 mpv 或 DLNA，回退换源或报错
+                } else {
+                    if (loudnessEnabled) officialInfo.loudness?.let {
+                        loudnessMeter.remember(item.effectiveTrackId, it, LoudnessSource.NETEASE)
+                    }
+                    return Result.success(Playback(officialInfo.url, null, declaredLevel = officialInfo.level))
                 }
-                return Result.success(Playback(officialInfo.url, null, declaredLevel = officialInfo.level))
             }
             item.external?.let { ext -> externalResolver?.resolve(ext) }?.let { fallbackUrl ->
                 return Result.success(Playback(fallbackUrl, null))
             }
-            if (officialInfo != null && officialInfo.url.isNotBlank()) {
+            if (officialInfo != null && officialInfo.url.isNotBlank() && !officialInfo.encrypted) {
                 _messages.tryEmit(AppI18n.current.player.core.fallbackFailedTrialOnlyToast)
                 return Result.success(Playback(officialInfo.url, null, declaredLevel = officialInfo.level))
             }
             val cause = officialResult.exceptionOrNull()
-                ?: IllegalStateException(item.external?.let { externalResolver?.explainFailure(it) } ?: AppI18n.current.player.core.noPlayableSourceForPlatform)
+                ?: IllegalStateException(
+                    if (officialInfo?.encrypted == true) {
+                        AppI18n.current.desktop.encryptedAudioProxyUnavailable
+                    } else {
+                        item.external?.let { externalResolver?.explainFailure(it) } ?: AppI18n.current.player.core.noPlayableSourceForPlatform
+                    }
+                )
             return Result.failure(cause)
         }
         val external = item.external ?: return resolveNeteasePlayback(item, maxQualityLevel)
         val resolver = externalResolver ?: return Result.failure(IllegalStateException(AppI18n.current.desktop.playbackNoPluginForPlatform))
         val url = resolver.resolve(external) ?: return Result.failure(IllegalStateException(resolver.explainFailure(external)))
         return Result.success(Playback(url, null))
+    }
+
+    private fun registerEncryptedPlayback(info: SongPlaybackInfo) =
+        localDecryptProxy?.register(
+            url = info.url,
+            ekey = info.ekey.orEmpty(),
+            audioLength = info.audioLength ?: 0L
+        )
+
+    @Volatile
+    private var currentProxyToken: String? = null
+
+    @Volatile
+    private var spareProxyToken: String? = null
+
+    private fun releaseCurrentProxyToken() {
+        val token = currentProxyToken
+        currentProxyToken = null
+        localDecryptProxy?.unregister(token)
+    }
+
+    private fun releaseSpareProxyToken() {
+        val token = spareProxyToken
+        spareProxyToken = null
+        localDecryptProxy?.unregister(token)
+    }
+
+    private fun releaseAllProxyTokens() {
+        releaseSpareProxyToken()
+        releaseCurrentProxyToken()
     }
 
     // 已下载 > 缓存命中 > 联网（同时录制缓存）；联网失败退回任意音质缓存；降级重试时跳过本地缓存、不录制
@@ -1715,31 +1811,43 @@ class MpvPlaybackController(
         val currentUrl = loadedUrl
         crossfadePrepareJob = scope.launch {
             val playback = resolvePlayback(next).getOrNull() ?: return@launch
-            // 智能过渡分析当前歌尾部与下一首开头，按有效结尾触发、从有效开头起播；音量平衡同时测下一首增益
-            val smart = smartCrossfadeEnabled
-            val (endMs, startMs, nextGainDb) = coroutineScope {
-                val endDeferred = async { if (smart) currentUrl?.let { edgeAnalyzer.effectiveEndMs(songId, it, duration) } else null }
-                val startDeferred = async { if (smart) edgeAnalyzer.effectiveStartMs(next.songId, playback.url) else null }
-                val gainDeferred = async { resolveGainDb(next.effectiveTrackId, next.songId, playback.url, waitFully = true) }
-                Triple(endDeferred.await(), startDeferred.await() ?: 0L, gainDeferred.await())
+            var tokenHandedOver = false
+            try {
+                // 智能过渡分析当前歌尾部与下一首开头，按有效结尾触发、从有效开头起播；音量平衡同时测下一首增益
+                val smart = smartCrossfadeEnabled
+                val (endMs, startMs, nextGainDb) = coroutineScope {
+                    val endDeferred = async { if (smart) currentUrl?.let { edgeAnalyzer.effectiveEndMs(songId, it, duration) } else null }
+                    val startDeferred = async { if (smart) edgeAnalyzer.effectiveStartMs(next.songId, playback.url) else null }
+                    val gainDeferred = async { resolveGainDb(next.effectiveTrackId, next.songId, playback.url, waitFully = true) }
+                    Triple(endDeferred.await(), startDeferred.await() ?: 0L, gainDeferred.await())
+                }
+                if (loadedSongId != songId) return@launch
+                val effectiveEndMs = endMs?.coerceAtMost(duration) ?: duration
+                val plannedFadeMs = CrossfadePolicy.autoFadeMs(crossfadeSettingMs, effectiveEndMs)
+                if (plannedFadeMs <= 0L) return@launch
+                if (!engine.prepareSpare(playback.url, playback.record.takeIf { startMs == 0L }, startMs, nextGainDb)) return@launch
+                val oldSpare = spareProxyToken
+                spareProxyToken = playback.proxyToken
+                tokenHandedOver = true
+                if (oldSpare != null && oldSpare != spareProxyToken) {
+                    localDecryptProxy?.unregister(oldSpare)
+                }
+                val ready = withTimeoutOrNull(CROSSFADE_PREPARE_TIMEOUT_MS) {
+                    while (!engine.spareReady) delay(CROSSFADE_PREPARE_POLL_MS)
+                    true
+                }
+                // 预载期间已切歌或被取消时，备用引擎里的内容作废
+                if (ready != true || loadedSongId != songId) {
+                    engine.discardSpare()
+                    releaseSpareProxyToken()
+                    return@launch
+                }
+                if (smart) AppLogger.i(TAG, "智能过渡 songId=$songId end=$effectiveEndMs/$duration nextStart=$startMs")
+                crossfadePlan = CrossfadePlan(nextIdx, next.songId, plannedFadeMs, playback.url, playback.declaredLevel, playback.proxyToken)
+                crossfadeTriggerMs = CrossfadePolicy.triggerPositionMs(effectiveEndMs, plannedFadeMs)
+            } finally {
+                if (!tokenHandedOver) localDecryptProxy?.unregister(playback.proxyToken)
             }
-            if (loadedSongId != songId) return@launch
-            val effectiveEndMs = endMs?.coerceAtMost(duration) ?: duration
-            val plannedFadeMs = CrossfadePolicy.autoFadeMs(crossfadeSettingMs, effectiveEndMs)
-            if (plannedFadeMs <= 0L) return@launch
-            if (!engine.prepareSpare(playback.url, playback.record.takeIf { startMs == 0L }, startMs, nextGainDb)) return@launch
-            val ready = withTimeoutOrNull(CROSSFADE_PREPARE_TIMEOUT_MS) {
-                while (!engine.spareReady) delay(CROSSFADE_PREPARE_POLL_MS)
-                true
-            }
-            // 预载期间已切歌或被取消时，备用引擎里的内容作废
-            if (ready != true || loadedSongId != songId) {
-                engine.discardSpare()
-                return@launch
-            }
-            if (smart) AppLogger.i(TAG, "智能过渡 songId=$songId end=$effectiveEndMs/$duration nextStart=$startMs")
-            crossfadePlan = CrossfadePlan(nextIdx, next.songId, plannedFadeMs, playback.url, playback.declaredLevel)
-            crossfadeTriggerMs = CrossfadePolicy.triggerPositionMs(effectiveEndMs, plannedFadeMs)
         }
     }
 
@@ -1755,7 +1863,14 @@ class MpvPlaybackController(
         }
         val (position, duration) = engine.promote(plan.fadeMs) ?: run {
             engine.discardSpare()
+            releaseSpareProxyToken()
             return
+        }
+        val oldActiveToken = currentProxyToken
+        currentProxyToken = plan.proxyToken
+        spareProxyToken = null
+        if (oldActiveToken != null && oldActiveToken != currentProxyToken) {
+            localDecryptProxy?.unregister(oldActiveToken)
         }
         val item = playbackQueue.itemAt(plan.index) ?: return
         finishReporting()
@@ -1788,6 +1903,7 @@ class MpvPlaybackController(
         crossfadePrepareJob?.cancel()
         crossfadePrepareJob = null
         if (crossfadePlan != null) engine.discardSpare()
+        releaseSpareProxyToken()
         crossfadePlan = null
     }
 
@@ -1816,6 +1932,7 @@ class MpvPlaybackController(
             loadedTrackId = null
             clearQuality()
             engine.stop()
+            releaseCurrentProxyToken()
             return
         }
         nextIndex(fromUser = true)?.let { playIndex(it) }
