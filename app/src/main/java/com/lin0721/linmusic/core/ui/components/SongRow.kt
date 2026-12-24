@@ -202,7 +202,9 @@ fun SongRow(
         Modifier.clickable(enabled = enabled, onClick = onClick)
     }
 
-    val rowAlpha = if (!enabled || rememberRowUnavailable(data)) DISABLED_ROW_ALPHA else 1f
+    val downloadPreferences: DownloadPreferences = koinInject()
+    val downloadRecord = rememberVerifiedDownloadRecord(downloadPreferences, data.id)
+    val rowAlpha = if (!enabled || rememberRowUnavailable(data, downloadRecord != null)) DISABLED_ROW_ALPHA else 1f
 
     SwipeToQueueContainer(
         enabled = enabled && selectionChecked == null && onSwipeToQueue != null,
@@ -252,12 +254,11 @@ fun SongRow(
             )
             Spacer(Modifier.width(coverSpacing))
 
-            val downloadPreferences: DownloadPreferences = koinInject()
             val qualitySongId = data.qualitySongId?.takeIf { it > 0 && data.platform == null }
-            val downloadBadgeRecord = if (showDownloadBadge) rememberVerifiedDownloadRecord(downloadPreferences, data.id) else null
+            val downloadBadgeRecord = downloadRecord.takeIf { showDownloadBadge }
             val qualityDownloadRecord = when {
                 qualitySongId == null -> null
-                showDownloadBadge && qualitySongId == data.id -> downloadBadgeRecord
+                qualitySongId == data.id -> downloadRecord
                 else -> rememberVerifiedDownloadRecord(downloadPreferences, qualitySongId)
             }
 
@@ -359,13 +360,13 @@ fun SongRow(
 }
 
 @Composable
-private fun rememberRowUnavailable(data: SongRowData): Boolean {
+private fun rememberRowUnavailable(data: SongRowData, downloaded: Boolean): Boolean {
     if (!data.checkAvailability) return false
     return rememberSongUnavailable(
         cache = koinInject<SongAvailabilityCache>(),
         songId = data.qualitySongId.takeIf { data.platform == null },
         knownSt = data.privilegeSt,
-        downloaded = rememberVerifiedDownloadRecord(koinInject(), data.id) != null
+        downloaded = downloaded
     )
 }
 
@@ -518,8 +519,10 @@ fun DraggableSongRow(
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
+    val downloadPreferences: DownloadPreferences = koinInject()
+    val downloadRecord = rememberVerifiedDownloadRecord(downloadPreferences, data.id)
     val rowAlpha = when {
-        rememberRowUnavailable(data) -> DISABLED_ROW_ALPHA
+        rememberRowUnavailable(data, downloadRecord != null) -> DISABLED_ROW_ALPHA
         isPlayed -> 0.5f
         else -> 1f
     }
@@ -587,9 +590,12 @@ fun DraggableSongRow(
                     }
                 }
                 Spacer(Modifier.height(2.dp))
-                val downloadPreferences: DownloadPreferences = koinInject()
                 val qualitySongId = data.qualitySongId?.takeIf { it > 0 && data.platform == null }
-                val qualityDownloadRecord = rememberVerifiedDownloadRecord(downloadPreferences, qualitySongId)
+                val qualityDownloadRecord = if (qualitySongId == data.id) {
+                    downloadRecord
+                } else {
+                    rememberVerifiedDownloadRecord(downloadPreferences, qualitySongId)
+                }
                 val effectiveLocalLevel = if (data.platform == null) data.localQualityLevel else null
                 val qualityBadge = rememberSongQualityBadge(
                     cache = koinInject<SongQualityCache>(),

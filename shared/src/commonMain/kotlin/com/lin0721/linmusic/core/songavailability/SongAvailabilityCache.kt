@@ -46,6 +46,11 @@ class SongAvailabilityCache(
     private val _generation = MutableStateFlow(0)
     val generation: StateFlow<Int> = _generation.asStateFlow()
 
+    // 仅切换账号时递增，请求前取值、写入时核对
+    @Volatile
+    var accountEpoch = 0
+        private set
+
     private val stateMutex = Mutex()
     private val queried = HashSet<Long>()
     private val requests = Channel<Long>(Channel.UNLIMITED)
@@ -58,6 +63,7 @@ class SongAvailabilityCache(
         scope.launch {
             accountChanges.distinctUntilChanged().drop(1).collect {
                 stateMutex.withLock {
+                    accountEpoch++
                     queried.clear()
                     _unavailable.value = emptyMap()
                 }
@@ -71,9 +77,12 @@ class SongAvailabilityCache(
         requests.trySend(songId)
     }
 
-    fun seed(statuses: Map<Long, Int>) {
+    suspend fun seed(statuses: Map<Long, Int>, epoch: Int) {
         val valid = statuses.filterKeys { it > 0L }.mapValues { (_, st) -> st < 0 }
-        if (valid.isNotEmpty()) _unavailable.update { it + valid }
+        if (valid.isEmpty()) return
+        stateMutex.withLock {
+            if (epoch == accountEpoch) _unavailable.update { it + valid }
+        }
     }
 
     private fun isKnown(songId: Long): Boolean = _unavailable.value.containsKey(songId)
@@ -106,8 +115,9 @@ class SongAvailabilityCache(
         stateMutex.withLock { ids.filter { !isKnown(it) && queried.add(it) } }
 
     private suspend fun fetchAndStore(chunk: List<Long>) {
+        val epoch = accountEpoch
         try {
-            seed(fetcher(chunk))
+            seed(fetcher(chunk), epoch)
         } catch (e: CancellationException) {
             withContext(NonCancellable) { release(chunk) }
             throw e

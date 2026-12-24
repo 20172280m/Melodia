@@ -176,8 +176,9 @@ val repositoryModule = module {
         SongQualityCache(
             enabledFlow = settingsPreferences.showSongMaxQuality,
             fetcher = { ids ->
+                val epoch = availabilityCache.accountEpoch
                 val privileges = fetchSongPrivileges(api, ids)
-                availabilityCache.seed(privileges.statusById())
+                availabilityCache.seed(privileges.statusById(), epoch)
                 privileges.maxQualityById()
             },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
