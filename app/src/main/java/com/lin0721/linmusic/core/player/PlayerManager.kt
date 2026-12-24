@@ -1796,7 +1796,12 @@ class PlayerManager(
                     if (throwable is AppError.NetworkError) {
                         handleNetworkFailure(index, startPosition, networkRetryAttempt, playWhenReady, autoTransition)
                     } else {
-                        skipToNextOnError(index)
+                        // 业务码成功但地址为空，即无版权或需要会员
+                        val noUrl = throwable is AppError.BizError && throwable.code == 200
+                        skipToNextOnError(
+                            index,
+                            skipMessage = if (noUrl) AppI18n.current.player.core.trackCopyrightOrVipSkippedToast(item.title) else null
+                        )
                     }
                 }
             }
@@ -2629,7 +2634,8 @@ class PlayerManager(
 
     private fun skipToNextOnError(
         failedIndex: Int,
-        giveUpMessage: String = AppI18n.current.player.core.cannotGetSongUrlError
+        giveUpMessage: String = AppI18n.current.player.core.cannotGetSongUrlError,
+        skipMessage: String? = null
     ) {
         consecutiveErrors++
         if (consecutiveErrors >= 3 || playbackQueue.size <= 1) {
@@ -2644,6 +2650,7 @@ class PlayerManager(
             }
             return
         }
+        skipMessage?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
         fetchUrlAndPlay(playbackQueue.nextIndexFrom(failedIndex))
     }
 
