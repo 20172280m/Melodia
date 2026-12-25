@@ -107,6 +107,10 @@
 
 如果 Melodia 对你有用，欢迎点个 ⭐ Star，让更多人看到它。
 
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=shuigongyu/melodia&type=date&theme=dark&legend=top-left"><img src="https://api.star-history.com/chart?repos=shuigongyu/melodia&type=date&legend=top-left" width="80%" alt="Star 增长趋势"></picture>
+</div>
+
 ## 参与开发
 
 基于 Kotlin 与 Compose Multiplatform，Android 和桌面端共用一套数据与业务逻辑。欢迎提交 Issue 和 PR。
