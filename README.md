@@ -1,83 +1,119 @@
 <div align="center">
-  <img src="docs/images/cover.png" alt="Melodia" />
 
-参考 Spotify UI 构建的现代化第三方音乐客户端，支持网易云音乐、酷狗音乐以及qq音乐账号。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
+  <img src="docs/images/hero-light.webp" alt="Melodia 在手机、平板和桌面上的界面">
+</picture>
 
+<h1>Melodia</h1>
 
-[![GitHub Release](https://img.shields.io/github/v/release/ShuiGongYU/Melodia?style=flat-square&color=blue)](https://github.com/ShuiGongYU/Melodia/releases)
-[![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS-green?style=flat-square)](https://github.com/ShuiGongYU/Melodia/releases)
+参考 Spotify 界面打造的开源第三方音乐客户端<br>
+登录网易云音乐、酷狗音乐或 QQ 音乐账号，在 Android、Windows、Linux 和 macOS 上听歌
+
+[![GitHub Release](https://img.shields.io/github/v/release/ShuiGongYU/Melodia?style=flat-square&color=blue)](https://github.com/ShuiGongYU/Melodia/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ShuiGongYU/Melodia/total?style=flat-square&color=orange)](https://github.com/ShuiGongYU/Melodia/releases)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org)
-[![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.13-4285F4?style=flat-square&logo=jetpackcompose)](https://www.jetbrains.com/compose-multiplatform/)
+[![Stars](https://img.shields.io/github/stars/ShuiGongYU/Melodia?style=flat-square&color=yellow)](https://github.com/ShuiGongYU/Melodia)
 [![License](https://img.shields.io/badge/License-GPLv3-green?style=flat-square)](LICENSE)
 
-[官网](https://shuigongyu.github.io/Melodia/) · [插件格式](https://shuigongyu.github.io/Melodia/docs/plugin-format/) · [皮肤格式](https://shuigongyu.github.io/Melodia/docs/skin-format/)
+**[下载安装](#下载)** · [官网](https://shuigongyu.github.io/Melodia/) · [插件](https://shuigongyu.github.io/melodia-plugins/) · [反馈问题](https://github.com/ShuiGongYU/Melodia/issues)
+
 </div>
 
----
+## 特性
 
-## 截图预览
+### 歌词逐字亮起，背景跟着封面变色
 
-### 手机
+- 逐字高亮，可同屏显示翻译或罗马音，支持 TTML 歌词的对唱、背景和声与振假名
+- 播放页和歌词页从当前封面取色，每首歌都有自己的氛围
+- Android 悬浮歌词、桌面歌词与迷你播放器，切到别的应用也能看词
 
 <div align="center">
-  <img src="docs/screenshots/home.webp" width="19%" alt="首页" />
-  <img src="docs/screenshots/library.webp" width="19%" alt="音乐库" />
-  <img src="docs/screenshots/player.webp" width="19%" alt="播放器" />
-  <img src="docs/screenshots/lyrics.webp" width="19%" alt="歌词" />
-  <img src="docs/screenshots/profile.webp" width="19%" alt="个人主页" />
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/desktop-lyrics-dark.jpg"><img src="site/public/screens/desktop-lyrics-light.jpg" width="100%" alt="桌面端全屏逐字歌词"></picture>
 </div>
 
-### 平板
+### 手机、平板、桌面，各有各的布局
+
+- 手机单手操作，平板横竖屏常驻播放侧栏，桌面端三栏布局
+- 深色与浅色主题，可跟随系统
+- 接入系统媒体控制：Windows SMTC、Linux MPRIS、macOS 播放卡片
 
 <div align="center">
-  <img src="docs/screenshots/tablet-portrait-home.webp" width="32%" alt="平板竖屏首页" />
-  <img src="docs/screenshots/tablet-portrait-panel.webp" width="32%" alt="平板竖屏播放侧栏" />
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/tablet-landscape-panel-dark.jpg"><img src="site/public/screens/tablet-landscape-panel-light.jpg" width="49%" alt="平板横屏首页与播放侧栏"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/tablet-fullscreen-lyrics-dark.jpg"><img src="site/public/screens/tablet-fullscreen-lyrics-light.jpg" width="49%" alt="平板全屏歌词"></picture>
+</div>
+
+### 听得讲究
+
+- Android 支持 USB 独占输出，桌面端支持独占输出
+- 五段均衡器、音量平衡（实验性）、切歌淡入淡出
+- 本地音乐、下载、云盘与播客，都在同一个音乐库里
+
+### 发现更多，也能一起听
+
+- 每日推荐、心动模式、相似歌曲漫游、私人 FM
+- 听歌识曲、和朋友一起听、歌曲分享卡片
+- AI 作品导听，帮你了解一首作品的背景
+
+### 插件与皮肤
+
+- [插件](https://shuigongyu.github.io/melodia-plugins/)可以扩展页面、播放器布局和歌词源，安装前会列出所需权限
+- 皮肤包可以更换配色与背景图，Android 与桌面端通用
+- 想自己做一个？看[插件格式](https://shuigongyu.github.io/Melodia/docs/plugin-format/)和[皮肤格式](https://shuigongyu.github.io/Melodia/docs/skin-format/)，或从 [`plugin-sample`](plugin-sample) 示例开始
+
+<details>
+<summary><b>更多截图</b></summary>
+<br>
+<div align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/phone-home-dark.jpg"><img src="site/public/screens/phone-home-light.jpg" width="24%" alt="手机首页"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/phone-player-dark.jpg"><img src="site/public/screens/phone-player-light.jpg" width="24%" alt="手机播放页"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/phone-lyrics-dark.jpg"><img src="site/public/screens/phone-lyrics-light.jpg" width="24%" alt="手机歌词"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/phone-library-dark.jpg"><img src="site/public/screens/phone-library-light.jpg" width="24%" alt="手机音乐库"></picture>
 </div>
 <div align="center">
-  <img src="docs/screenshots/tablet-landscape-panel.webp" width="32%" alt="平板横屏播放侧栏" />
-  <img src="docs/screenshots/tablet-fullscreen-lyrics.webp" width="32%" alt="平板全屏播放页歌词" />
-  <img src="docs/screenshots/tablet-fullscreen-info.webp" width="32%" alt="平板全屏播放页歌曲信息" />
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/desktop-home-dark.jpg"><img src="site/public/screens/desktop-home-light.jpg" width="49%" alt="桌面端首页"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/public/screens/desktop-artist-dark.jpg"><img src="site/public/screens/desktop-artist-light.jpg" width="49%" alt="桌面端歌手页"></picture>
 </div>
+</details>
 
-### 桌面端
+## 下载
 
-<div align="center">
-  <img src="docs/screenshots/desktop-home.webp" width="49%" alt="桌面端首页" />
-  <img src="docs/screenshots/desktop-library.webp" width="49%" alt="桌面端音乐库" />
-</div>
-<div align="center">
-  <img src="docs/screenshots/desktop-lyrics.webp" width="32%" alt="桌面端歌词" />
-  <img src="docs/screenshots/desktop-artist.webp" width="32%" alt="桌面端歌手页" />
-  <img src="docs/screenshots/desktop-library-compact.webp" width="32%" alt="桌面端音乐库（紧凑）" />
-</div>
+前往 **[最新版本](https://github.com/ShuiGongYU/Melodia/releases/latest)**，按系统选择文件：
 
----
+| 系统 | 要求 | 选择文件 |
+|---|---|---|
+| Android | 8.0 及以上 | `release.apk` |
+| Windows | 10 及以上，x64 | `setup.exe` 安装包，或免安装 `zip` |
+| Linux | x64 / arm64 | `AppImage`（通用），或 `deb`（Debian 12 / Ubuntu 24.04 及以上） |
+| macOS | 12 及以上 | Apple Silicon 选 `macos-arm64.dmg`，Intel 选 `macos-x64.dmg` |
 
-## 下载与反馈
+个别版本可能暂缺某个 macOS 安装包，以该版本的发布说明为准。
 
-- **安装包下载**：前往 [GitHub Releases](https://github.com/ShuiGongYU/Melodia/releases) 获取最新预编译安装包
-  - Android：`release.apk`
-  - Windows x64：`setup.exe` 安装包或免安装 `zip`
-  - Linux x64 / arm64：`deb`（Debian / Ubuntu 系）或 `AppImage`（通用）
-  - macOS 12+：Apple Silicon 选 `macos-arm64.dmg`，Intel 选 `macos-x64.dmg`
-    - 打开 dmg 后把 Melodia 拖入「应用程序」并弹出安装盘，不要直接在 dmg 里运行，否则每次启动都会被拦截
-    - 安装包未经 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中点击「仍要打开」，或执行一次 `xattr -dr com.apple.quarantine /Applications/Melodia.app`；每次升级后需重新执行
-- **蓝奏云**：https://wware.lanzn.com/b01gic8ioj 密码:cem2
-- **缺陷与建议**：[GitHub Issues](https://github.com/ShuiGongYU/Melodia/issues)
-- **交流 QQ 群也可以下载**：`331832966`
-- **或者tg**：https://t.me/+OZRD58lnMy85NjE0
+<details>
+<summary><b>macOS 提示无法打开？</b></summary>
+<br>
 
----
+- 打开 dmg 后把 Melodia 拖入「应用程序」并弹出安装盘，不要直接在 dmg 里运行，否则每次启动都会被拦截
+- 安装包未经 Apple 公证，首次打开需在「系统设置 → 隐私与安全性」中点击「仍要打开」，或执行一次 `xattr -dr com.apple.quarantine /Applications/Melodia.app`；每次升级后需重新执行
 
-## 插件
+</details>
 
-- **插件仓库**：[ShuiGongYU/melodia-plugins](https://github.com/ShuiGongYU/melodia-plugins)
-- **在线浏览与下载**：<https://shuigongyu.github.io/melodia-plugins/>
-- **插件规范**：[docs/plugin-format.md](docs/plugin-format.md)；目录格式见 [docs/plugin-catalog.md](docs/plugin-catalog.md)
+访问 GitHub 不便时，可以用[蓝奏云](https://wware.lanzn.com/b01gic8ioj)（密码 `cem2`），或在 QQ 群里下载。
 
----
-## 项目架构
+## 交流与支持
+
+- QQ 群：`331832966`
+- Telegram：[加入群组](https://t.me/+OZRD58lnMy85NjE0)
+- 缺陷与建议：[GitHub Issues](https://github.com/ShuiGongYU/Melodia/issues)
+
+如果 Melodia 对你有用，欢迎点个 ⭐ Star，让更多人看到它。
+
+## 参与开发
+
+基于 Kotlin 与 Compose Multiplatform，Android 和桌面端共用一套数据与业务逻辑。欢迎提交 Issue 和 PR。
+
+<details>
+<summary><b>项目架构</b></summary>
+<br>
 
 项目以三个主模块为核心：网易云与酷狗接口、加密、数据仓储与大部分 ViewModel 只在 `shared` 中维护一份，Android 与桌面端各自负责界面和平台能力；另有插件接口与基线配置文件两个辅助模块：
 
@@ -152,16 +188,15 @@ packaging/
 
 桌面端界面只依赖平台接口与 `shared` 中的 ViewModel：依赖在 `Main.kt` 构造一次后显式向下传递，界面层不直接访问 Koin；接入新的桌面系统时，只需在 `platform/` 下补一套接口实现并在 `di/PlatformModule.kt` 中按系统选择。
 
----
-
-
-## 统一错误处理
+### 统一错误处理
 
 Repository 边界统一产出 Kotlin `Result<T>`，异常类型抽象为领域错误模型 `AppError`（包括网络中断、风控拦截、鉴权过期、数据解析失败及业务错误码）。UI 表现层针对不同错误语义分流呈现对应的重试引导或提示。
 
----
+</details>
 
-## 构建与开发
+<details>
+<summary><b>构建与开发</b></summary>
+<br>
 
 ### 环境要求
 
@@ -221,7 +256,7 @@ Repository 边界统一产出 Kotlin `Result<T>`，异常类型抽象为领域�
   bash packaging/linux/assemble-appimage.sh desktopApp/build/compose/binaries/main-release/app/Melodia .cache/libmpv x86_64 Melodia.AppImage
   ```
 
----
+</details>
 
 ## 非常感谢
 
@@ -252,8 +287,6 @@ Repository 边界统一产出 Kotlin `Result<T>`，异常类型抽象为领域�
 - [Koin](https://github.com/InsertKoinIO/koin) - 依赖注入
 - [Coil](https://github.com/coil-kt/coil) - 图片加载
 - [Haze](https://github.com/chrisbanes/haze) - 毛玻璃模糊效果
-
----
 
 ## 免责声明
 

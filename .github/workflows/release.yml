@@ -516,6 +516,9 @@ jobs:
                 fi
               done
             done
+            # 应用内更新弹窗按纯文本显示正文，不用 Markdown 链接
+            echo "⭐ 如果 Melodia 对你有用，欢迎点个 Star 支持：https://github.com/${{ github.repository }}"
+            echo ""
             echo "## 📥 安装说明"
             echo ""
             echo "### 📱 Android"
