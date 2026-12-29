@@ -1503,6 +1503,7 @@ private fun FullPlayerScreenContent(
                 lyricsMaxWidth = pluginWideLayout?.frame?.lyricsMaxWidth,
                 showCards = !(pluginWideLayout?.extendedApi == true && pluginWideLayout.frame.cards == false),
                 aiGuideTrack = aiGuideTrack,
+                isAiGuideConfigured = aiGuideConfig.isConfigured,
                 aiGuideViewModel = aiGuideViewModel,
                 onOpenAiGuideSettings = {
                     isLyricsFullScreen = false
@@ -1723,6 +1724,7 @@ private fun FullPlayerScreenContent(
             },
             trackId = currentTrack.mediaId,
             aiGuideTrack = aiGuideTrack,
+            isAiGuideConfigured = aiGuideConfig.isConfigured,
             initialShowAiGuide = openLyricsInAiGuide,
             aiGuideViewModel = aiGuideViewModel,
             onOpenAiGuideSettings = {
