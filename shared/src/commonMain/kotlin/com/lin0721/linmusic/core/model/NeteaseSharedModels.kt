@@ -199,7 +199,9 @@ data class CommentItem(
     val commentKey: String = "",
     val parentCommentKey: String = "",
     // 仅 QQ 评论下发，用于判断能否删除
-    val isSelf: Boolean = false
+    val isSelf: Boolean = false,
+    // 网易云 AI 评论的标注文案，普通评论为空
+    val aiCommentLabel: String? = null
 )
 
 @Serializable
