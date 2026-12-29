@@ -81,7 +81,7 @@
 
 | 系统 | 要求 | 选择文件 |
 |---|---|---|
-| Android | 8.0 及以上 | `release.apk` |
+| Android | 8.0 及以上 | `release.apk`，仅支持 32 位的旧设备选 `armeabi-v7a-release.apk` |
 | Windows | 10 及以上，x64 | `setup.exe` 安装包，或免安装 `zip` |
 | Linux | x64 / arm64 | `AppImage`（通用），或 `deb`（Debian 12 / Ubuntu 24.04 及以上） |
 | macOS | 12 及以上 | Apple Silicon 选 `macos-arm64.dmg`，Intel 选 `macos-x64.dmg` |
