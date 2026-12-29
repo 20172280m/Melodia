@@ -139,8 +139,9 @@ class SwipeToSkipCoverState {
             isTransitioning = true
             queueWasAhead = true
         } else if (isTransitioning && hasQueueSettled(queueTarget)) {
-            // key 没变但队列已落地（相邻同一首歌、或切歌失败退回），直接解冻
-            offsetX = 0f
+            // key 没变但队列已落地（相邻同一首歌、或切歌失败退回），直接解冻；
+            // 只有拖拽会把位移停在终点，按钮切歌时队列可能晚到，不能打断正在跑的滑入动画
+            if (isDragConfirmed) offsetX = 0f
             isTransitioning = false
             isDragConfirmed = false
             resetFreezeTracking()
@@ -322,15 +323,17 @@ fun SwipeToSkipCover(
         val queueSettled = queueWasAhead ||
             (confirmed != null && queueTarget != null && queueTarget.index != confirmed)
         if (queueSettled) {
-            // key 没变但队列已落地（相邻同一首歌、或切歌失败退回），下面的 key 同步不会执行，在这里解冻
-            offsetX = 0f
+            // key 没变但队列已落地（相邻同一首歌、或切歌失败退回），下面的 key 同步不会执行，在这里解冻；
+            // 按钮切歌时队列可能晚到，不能打断正在跑的滑入动画
+            if (isDragConfirmed) offsetX = 0f
             isTransitioning = false
             isDragConfirmed = false
             queueWasAhead = false
             confirmedQueueIndex = null
         }
     }
-    if (!isTransitioning) {
+    // 曲目刚换还没同步时先不刷新，下面要靠旧的邻居判断滑入方向
+    if (!isTransitioning && syncedKey == currentKey) {
         displayedPreviousCoverUrl = previousCoverUrl
         displayedNextCoverUrl = nextCoverUrl
         displayedPreviousKey = previousKey
@@ -365,6 +368,7 @@ fun SwipeToSkipCover(
             pendingSlideInKey = currentKey
         } else {
             outgoingSlideInfo = null
+            pendingSlideInKey = null
             offsetX = 0f
         }
         displayedCoverUrl = coverUrl
@@ -385,6 +389,8 @@ fun SwipeToSkipCover(
                 offsetX = value
             }
             outgoingSlideInfo = null
+            // 不清掉的话，下次切回同一首歌时动画不会再启动
+            pendingSlideInKey = null
         }
     }
 
@@ -485,24 +491,28 @@ fun SwipeToSkipCover(
         val layers = buildList {
             val outgoing = outgoingSlideInfo
             if (outgoing != null) {
+                // 滑出的旧封面沿用原来的 key，换 key 会重建图层，图片缓存被清空时要重新加载
+                val outgoingKey = outgoing.key.toString()
                 when (outgoing.direction) {
                     SwipeDirection.NEXT -> {
-                        add(SwipeCoverLayerSpec("${outgoing.key}-outgoing", outgoing.coverUrl) { offsetX - containerWidthPx })
-                        add(SwipeCoverLayerSpec(displayedCurrentKey.toString(), displayedCoverUrl, isPrimary = true) { offsetX })
+                        add(SwipeCoverLayerSpec(outgoingKey, outgoing.coverUrl) { offsetX - containerWidthPx })
+                        add(SwipeCoverLayerSpec(currentKeyStr, displayedCoverUrl, isPrimary = true) { offsetX })
                         val nextUrl = displayedNextCoverUrl
                         if (nextUrl != null) {
                             val nextK = displayedNextKey?.toString() ?: "next"
-                            add(SwipeCoverLayerSpec(nextK, nextUrl) { offsetX + containerWidthPx })
+                            val nextLayerKey = if (nextK == outgoingKey || nextK == currentKeyStr) "$nextK-next" else nextK
+                            add(SwipeCoverLayerSpec(nextLayerKey, nextUrl) { offsetX + containerWidthPx })
                         }
                     }
                     SwipeDirection.PREVIOUS -> {
                         val prevUrl = displayedPreviousCoverUrl
                         if (prevUrl != null) {
                             val prevK = displayedPreviousKey?.toString() ?: "prev"
-                            add(SwipeCoverLayerSpec(prevK, prevUrl) { offsetX - containerWidthPx })
+                            val prevLayerKey = if (prevK == outgoingKey || prevK == currentKeyStr) "$prevK-prev" else prevK
+                            add(SwipeCoverLayerSpec(prevLayerKey, prevUrl) { offsetX - containerWidthPx })
                         }
-                        add(SwipeCoverLayerSpec(displayedCurrentKey.toString(), displayedCoverUrl, isPrimary = true) { offsetX })
-                        add(SwipeCoverLayerSpec("${outgoing.key}-outgoing", outgoing.coverUrl) { offsetX + containerWidthPx })
+                        add(SwipeCoverLayerSpec(currentKeyStr, displayedCoverUrl, isPrimary = true) { offsetX })
+                        add(SwipeCoverLayerSpec(outgoingKey, outgoing.coverUrl) { offsetX + containerWidthPx })
                     }
                 }
             } else {
@@ -624,22 +634,14 @@ private fun SwipeCoverLayer(
         }
     }
 
-    if (overlay != null) {
-        Box(modifier = layerModifier) {
-            AntiFlickerCoverImage(
-                url = url,
-                contentScale = contentScale,
-                onImageLoaded = onImageLoaded,
-                modifier = Modifier.fillMaxSize()
-            )
-            overlay()
-        }
-    } else {
+    // 视频封面叠层出现或消失时，图片节点保持不变
+    Box(modifier = layerModifier) {
         AntiFlickerCoverImage(
             url = url,
             contentScale = contentScale,
             onImageLoaded = onImageLoaded,
-            modifier = layerModifier
+            modifier = Modifier.fillMaxSize()
         )
+        overlay?.invoke()
     }
 }

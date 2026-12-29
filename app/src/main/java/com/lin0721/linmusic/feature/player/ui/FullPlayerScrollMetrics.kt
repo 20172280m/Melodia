@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
+private const val PORTRAIT_TITLE_SCROLL_FRACTION = 0.5f
+
 // 由列表滚动位置推导的视觉指标：顶栏标题显隐、封面缩放、背景层位移
 @Stable
 class FullPlayerScrollMetrics(private val listState: LazyListState) {
@@ -20,12 +22,16 @@ class FullPlayerScrollMetrics(private val listState: LazyListState) {
     // 非快照容器：derivedStateOf 计算块内缓存已滚过项的实测高度，避免经过 fill_gap_* 时按固定 250px 估算跳变
     private val cachedItemHeights = HashMap<Int, Int>()
 
-    val showTitleInBar by derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    val showTitleInBar by derivedStateOf {
+        listState.firstVisibleItemIndex > 0 || listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            // 平板竖屏首屏是一整项，歌名滚出顶部时就该接上顶栏
+            ?.let { it.key == TABLET_PORTRAIT_HERO_KEY && it.offset < -it.size * PORTRAIT_TITLE_SCROLL_FRACTION } == true
+    }
 
     val backgroundTranslationY by derivedStateOf {
         val visibleItems = listState.layoutInfo.visibleItemsInfo
         visibleItems.forEach { item -> cachedItemHeights[item.index] = item.size }
-        val coverItem = visibleItems.firstOrNull { it.key == "cover" }
+        val coverItem = visibleItems.firstOrNull { it.key == "cover" || it.key == TABLET_PORTRAIT_HERO_KEY }
         if (coverItem != null) {
             coverHeight = coverItem.size.toFloat()
             coverItem.offset.toFloat()

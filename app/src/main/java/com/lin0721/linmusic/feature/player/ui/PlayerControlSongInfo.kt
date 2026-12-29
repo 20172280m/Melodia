@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -32,6 +33,9 @@ import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
 import com.lin0721.linmusic.core.ui.icons.Favorite
 import com.lin0721.linmusic.core.ui.icons.FavoriteFilled
 import com.lin0721.linmusic.core.ui.icons.ChevronDown
+
+// 作品名、译名随歌手字号缩放
+private const val WORK_TEXT_SCALE = 13f / 15f
 
 // 私人FM 模式胶囊入口：左侧展示当前模式极光圆点，点击打开模式选择弹层
 @Composable
@@ -89,17 +93,36 @@ fun SongInfo(
     workName: String? = null,
     translatedName: String? = null,
     copyTitle: String = title,
-    topPadding: Dp = 12.dp
+    topPadding: Dp = 12.dp,
+    horizontalPadding: Dp = MelodiaSpacing.lg,
+    titleFontSize: TextUnit = 22.sp,
+    artistFontSize: TextUnit = 15.sp,
+    likeIconSize: Dp = 28.dp,
+    collectedTint: Color = MelodiaColors.OnCoverAccent,
+    header: (@Composable () -> Unit)? = null,
+    likeNextToTitle: Boolean = false,
+    likeGap: Dp = 20.dp
 ) {
+    val workFontSize = artistFontSize * WORK_TEXT_SCALE
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = MelodiaSpacing.lg)
+            .padding(horizontal = horizontalPadding)
             .padding(top = topPadding),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = if (likeNextToTitle) Arrangement.Start else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = MelodiaSpacing.md)) {
+        Column(
+            modifier = if (likeNextToTitle) {
+                Modifier.weight(1f, fill = false).padding(end = likeGap)
+            } else {
+                Modifier.weight(1f).padding(end = MelodiaSpacing.md)
+            }
+        ) {
+            if (header != null) {
+                header()
+                Spacer(modifier = Modifier.height(10.dp))
+            }
             if (isPersonalFm && onPersonalFmModeClick != null) {
                 PersonalFmModePill(
                     mode = personalFmMode,
@@ -107,19 +130,27 @@ fun SongInfo(
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
-            SongTitleText(title, onAlbumClick, copyText = copyTitle)
+            SongTitleText(title, onAlbumClick, fontSize = titleFontSize, copyText = copyTitle)
             if (LocalShowSongTranslation.current && !translatedName.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
-                SongWorkText(translatedName)
+                SongWorkText(translatedName, fontSize = workFontSize)
             }
             if (!workName.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
-                SongWorkText(workName)
+                SongWorkText(workName, fontSize = workFontSize)
             }
             Spacer(modifier = Modifier.height(4.dp))
-            SongArtistText(artist, onArtistClick)
+            SongArtistText(artist, onArtistClick, fontSize = artistFontSize)
         }
-        SongLikeButton(isLiked, onToggleLike, podcast, onToggleSubscribe, Modifier.offset(x = 10.dp))
+        SongLikeButton(
+            isLiked = isLiked,
+            onToggleLike = onToggleLike,
+            podcast = podcast,
+            onToggleSubscribe = onToggleSubscribe,
+            modifier = if (likeNextToTitle) Modifier else Modifier.offset(x = 10.dp),
+            iconSize = likeIconSize,
+            collectedTint = collectedTint
+        )
     }
 }
 
@@ -185,7 +216,9 @@ fun SongLikeButton(
     onToggleLike: () -> Unit,
     podcast: PodcastPlayerState,
     onToggleSubscribe: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 28.dp,
+    collectedTint: Color = MelodiaColors.OnCoverAccent
 ) {
     val coreStrings = S.player.core
     if (podcast.isPodcast) {
@@ -195,16 +228,16 @@ fun SongLikeButton(
                     if (podcast.subscribed) MelodiaIcons.FavoriteFilled else MelodiaIcons.Favorite,
                     contentDescription = if (podcast.subscribed) coreStrings.unsubscribeRadioDesc else coreStrings.subscribeRadioDesc,
                     tint = MelodiaColors.TextPrimary,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
         }
     } else MelodiaIconButton(onClick = onToggleLike, modifier = modifier) {
         CollectToggleIcon(
             collected = isLiked,
-            size = 28.dp,
+            size = iconSize,
             tint = MelodiaColors.TextPrimary,
-            collectedTint = MelodiaColors.OnCoverAccent
+            collectedTint = collectedTint
         )
     }
 }

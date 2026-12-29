@@ -87,7 +87,10 @@ fun PlaybackControls(
     onSeekForward: () -> Unit = {},
     sleepTimerActive: Boolean = false,
     onSleepTimerClick: () -> Unit = {},
-    onDislikeNotSupported: () -> Unit = {}
+    onDislikeNotSupported: () -> Unit = {},
+    playButtonSize: Dp = PlayFabBaseSize,
+    horizontalPadding: Dp = MelodiaSpacing.lg,
+    accentTint: Color = MaterialTheme.colorScheme.primary
 ) {
     val resolvedButtons = remember(playerButtonLayout, isPersonalFm, showModeButtons) {
         PlayerButtonLayout.resolveControlButtons(
@@ -105,7 +108,7 @@ fun PlaybackControls(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = MelodiaSpacing.lg)
+            .padding(horizontal = horizontalPadding)
             .padding(top = MelodiaSpacing.xs)
     ) {
         val metrics = calculatePlaybackControlsMetrics(maxWidth + MelodiaSpacing.lg * 2)
@@ -150,6 +153,7 @@ fun PlaybackControls(
                         onSleepTimerClick = onSleepTimerClick,
                         onDislikeNotSupported = onDislikeNotSupported,
                         iconSize = metrics.modeIconSize,
+                        accentTint = accentTint,
                         modifier = Modifier
                             .offset(x = -metrics.slotOffset)
                             .size(metrics.slotSize)
@@ -180,7 +184,12 @@ fun PlaybackControls(
                         modifier = Modifier.size(metrics.transportIconSize)
                     )
                 }
-                PlayPauseFab(isPlaying, onTogglePlay, scale = metrics.scale)
+                PlayPauseFab(
+                    isPlaying = isPlaying,
+                    onTogglePlay = onTogglePlay,
+                    scale = metrics.scale,
+                    baseSize = playButtonSize
+                )
                 MelodiaIconButton(onClick = onPlayNext, style = MelodiaPress.Transport, modifier = transportModifier) {
                     Icon(
                         MelodiaIcons.SkipNext,
@@ -210,6 +219,7 @@ fun PlaybackControls(
                     onSleepTimerClick = onSleepTimerClick,
                     onDislikeNotSupported = onDislikeNotSupported,
                     iconSize = metrics.modeIconSize,
+                    accentTint = accentTint,
                     modifier = Modifier
                         .offset(x = metrics.slotOffset)
                         .size(metrics.slotSize)
@@ -243,7 +253,8 @@ internal fun PlayerSlotButton(
     modifier: Modifier = Modifier,
     iconSize: Dp = 28.dp,
     activeTint: Color = MelodiaColors.TextPrimary,
-    inactiveTint: Color = MelodiaColors.TextSecondary
+    inactiveTint: Color = MelodiaColors.TextSecondary,
+    accentTint: Color = MaterialTheme.colorScheme.primary
 ) {
     val coreStrings = S.player.core
     when (buttonKey) {
@@ -281,7 +292,7 @@ internal fun PlayerSlotButton(
         PlayerButton.HEART_MODE.key -> {
             val motion = LocalUiMotion.current
             val targetTint = when {
-                isHeartModeActive -> MaterialTheme.colorScheme.primary
+                isHeartModeActive -> accentTint
                 !isHeartModeAvailable -> inactiveTint.copy(alpha = 0.35f)
                 else -> inactiveTint
             }
@@ -322,7 +333,7 @@ internal fun PlayerSlotButton(
             Icon(
                 if (isLiked) MelodiaIcons.FavoriteFilled else MelodiaIcons.Favorite,
                 contentDescription = if (isLiked) coreStrings.unlikeActionDesc else coreStrings.likeActionDesc,
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else inactiveTint,
+                tint = if (isLiked) accentTint else inactiveTint,
                 modifier = Modifier.size(iconSize)
             )
         }
@@ -357,7 +368,7 @@ internal fun PlayerSlotButton(
             Icon(
                 MelodiaIcons.Moon,
                 contentDescription = coreStrings.sleepTimerDesc,
-                tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else inactiveTint,
+                tint = if (sleepTimerActive) accentTint else inactiveTint,
                 modifier = Modifier.size(iconSize)
             )
         }
@@ -366,7 +377,13 @@ internal fun PlayerSlotButton(
 
 // 大播放键：按下变淡，松手或点击后恢复
 @Composable
-internal fun PlayPauseFab(isPlaying: Boolean, onTogglePlay: () -> Unit, scale: Float = 1f, outlined: Boolean = outlinedControls) {
+internal fun PlayPauseFab(
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    scale: Float = 1f,
+    outlined: Boolean = outlinedControls,
+    baseSize: Dp = 72.dp
+) {
     val motion = LocalUiMotion.current
     val playInteraction = remember { MutableInteractionSource() }
     val isPressed by playInteraction.collectIsPressedAsState()
@@ -388,6 +405,7 @@ internal fun PlayPauseFab(isPlaying: Boolean, onTogglePlay: () -> Unit, scale: F
         }
     }
 
+    val iconRatio = 42f / 72f
     FloatingActionButton(
         onClick = {
             clickTrigger++
@@ -398,13 +416,13 @@ internal fun PlayPauseFab(isPlaying: Boolean, onTogglePlay: () -> Unit, scale: F
         elevation = if (outlined) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else FloatingActionButtonDefaults.elevation(),
         interactionSource = playInteraction,
         modifier = Modifier
-            .size(72.dp * scale)
+            .size(baseSize * scale)
             .then(if (outlined) Modifier.border(2.dp, MelodiaColors.TextPrimary, styledButtonShape(CircleShape)) else Modifier)
             .graphicsLayer {
                 alpha = buttonAlpha.value
             }
     ) {
-        PlayPauseIcon(isPlaying, if (outlined) MelodiaColors.TextPrimary else MelodiaColors.InverseText, size = 42.dp * scale)
+        PlayPauseIcon(isPlaying, if (outlined) MelodiaColors.TextPrimary else MelodiaColors.InverseText, size = baseSize * iconRatio * scale)
     }
 }
 

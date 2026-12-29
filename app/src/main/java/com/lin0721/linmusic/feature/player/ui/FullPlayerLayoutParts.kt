@@ -97,6 +97,8 @@ class FullPlayerLayoutParts(
     val onTogglePlay: () -> Unit,
     val onPlayNext: () -> Unit,
     val onPlayPrevious: () -> Unit,
+    // 滑动直接切到上一首；按钮播过 3 秒只回到本曲开头
+    val onSwipeToPrevious: () -> Unit,
     val onCancelSkip: () -> Boolean,
     val onToggleShuffle: () -> Unit,
     val onToggleRepeat: () -> Unit,
@@ -134,6 +136,15 @@ class FullPlayerLayoutParts(
     val onDislikeNotSupported: () -> Unit = {},
     val playbackSpeed: Float = PodcastSpeedPolicy.DEFAULT_SPEED,
     val onSpeedClick: (() -> Unit)? = null,
+    val secondaryMode: String = "translation",
+    val hasTranslation: Boolean = false,
+    val hasRoma: Boolean = false,
+    val onToggleSecondaryMode: (() -> Unit)? = null,
+    val onLyricsSettingsClick: (() -> Unit)? = null,
+    val onDisableRoaming: () -> Unit = {},
+    val onDisableIntelligence: () -> Unit = {},
+    val onSeekBack: () -> Unit = {},
+    val onSeekForward: () -> Unit = {},
     // 展示用标题（古典乐章名）与作品名；binding.title 仍保留完整曲名
     val displayTitle: String = title,
     val workName: String? = null,
@@ -199,7 +210,8 @@ class FullPlayerLayoutParts(
         )
     }
 
-    private val displayDuration: Long get() = if (duration > 0L) duration else (songState.songDetail?.dt ?: 0L)
+    // 播放器还没报时长时先用歌曲详情里的
+    val displayDuration: Long get() = if (duration > 0L) duration else (songState.songDetail?.dt ?: 0L)
 
     @Composable
     fun Component(node: PlayerLayoutNode, modifier: Modifier) {
@@ -220,7 +232,7 @@ class FullPlayerLayoutParts(
                         coverUrl = coverUrl,
                         previousCoverUrl = previousCoverUrl.takeIf { swipeEnabled },
                         nextCoverUrl = nextCoverUrl.takeIf { swipeEnabled },
-                        onConfirmPrevious = onPlayPrevious,
+                        onConfirmPrevious = onSwipeToPrevious,
                         onConfirmNext = onPlayNext,
                         currentKey = currentKey,
                         previousKey = previousKey.takeIf { swipeEnabled },
