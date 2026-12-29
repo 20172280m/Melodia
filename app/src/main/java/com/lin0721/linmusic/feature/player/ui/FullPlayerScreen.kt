@@ -6,6 +6,8 @@ import com.lin0721.linmusic.core.aiguide.AiGuideConfigStore
 import com.lin0721.linmusic.core.aiguide.toAiGuideTrack
 import com.lin0721.linmusic.core.comment.presentation.commentViewerId
 import com.lin0721.linmusic.core.platform.PlatformMessages
+import com.lin0721.linmusic.core.preferences.FullPlayerCardSetting
+import com.lin0721.linmusic.core.preferences.PlayerCardEntry
 import com.lin0721.linmusic.core.source.MusicPlatform
 import com.lin0721.linmusic.feature.player.presentation.hasDisplayableLyrics
 import com.lin0721.linmusic.feature.localmusic.ui.rememberLocalLikeTarget
@@ -123,6 +125,7 @@ import com.lin0721.linmusic.core.ui.theme.melodiaNavigationBarBottomPadding
 import com.lin0721.linmusic.core.ui.theme.melodiaStatusBarTopPadding
 import com.lin0721.linmusic.core.ui.theme.rememberMelodiaOrientationClass
 import com.lin0721.linmusic.core.ui.theme.LocalMelodiaPlayerPanelAtStart
+import com.lin0721.linmusic.core.ui.theme.LocalMelodiaShortHeight
 import com.lin0721.linmusic.core.player.PlaySource
 import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.PodcastSeekPolicy
@@ -849,23 +852,26 @@ private fun FullPlayerScreenContent(
     }
 
     val isPanelAtStart = LocalMelodiaPlayerPanelAtStart.current
+    val isShortHeight = LocalMelodiaShortHeight.current
+    val useShortLayout = isShortHeight && pluginFullLayout == null
     val fullscreenProgress: () -> Float = { sidebarFullscreenProgress?.invoke()?.coerceIn(0f, 1f) ?: 0f }
-    val canUseWideLayout = sidebarFullscreenProgress != null && isLandscape && fullscreenContentWidth.isSpecified
-    val showColumnLayout by remember(canUseWideLayout) {
-        derivedStateOf { !canUseWideLayout || fullscreenProgress() < WideCrossfadeSplit }
+    val canUseWideLayout = !useShortLayout && sidebarFullscreenProgress != null && isLandscape && fullscreenContentWidth.isSpecified
+    val showColumnLayout by remember(canUseWideLayout, useShortLayout) {
+        derivedStateOf { !useShortLayout && (!canUseWideLayout || fullscreenProgress() < WideCrossfadeSplit) }
     }
-    val showWideLayout by remember(canUseWideLayout) {
-        derivedStateOf { canUseWideLayout && fullscreenProgress() > WideCrossfadeSplit }
+    val showWideLayout by remember(canUseWideLayout, useShortLayout) {
+        derivedStateOf { !useShortLayout && canUseWideLayout && fullscreenProgress() > WideCrossfadeSplit }
     }
     val lyricsSettled = songDetailState.areLyricsSettledFor(matchedQueueItem?.songId)
     // 只有卡片确实排在页面里才算展示，避免隐藏卡片或宽屏时在后台自动生成
-    val hasLyricsCardSlot = if (showColumnLayout) {
-        pluginFullLayout?.contains(LayoutNodeType.LYRICS_CARD) == true || (
+    val hasLyricsCardSlot = when {
+        useShortLayout -> FullPlayerCard.LYRICS in
+            visibleInfoCards(songDetailState, commentsState, cardLayout, aiGuideAvailable).cards
+        showColumnLayout -> pluginFullLayout?.contains(LayoutNodeType.LYRICS_CARD) == true || (
             showInfoCards && FullPlayerCard.LYRICS in
                 visibleInfoCards(songDetailState, commentsState, cardLayout, aiGuideAvailable).cards
             )
-    } else {
-        pluginWideLayout?.contains(LayoutNodeType.LYRICS_CARD) == true
+        else -> pluginWideLayout?.contains(LayoutNodeType.LYRICS_CARD) == true
     }
     val isCardGuideActive = isPlayerOpen && isPlayerVisible && aiGuideAvailable && lyricsSettled && hasLyricsCardSlot &&
         (cardShowAiGuide || !hasDisplayableLyrics(songDetailState.lyrics))
@@ -884,7 +890,7 @@ private fun FullPlayerScreenContent(
             aiGuideViewModel.setSurfaceVisible(AiGuideSurface.CARD, false)
         }
     }
-    val allowMvBackground = showColumnLayout && !canUseWideLayout && pluginFullLayout == null
+    val allowMvBackground = showColumnLayout && !canUseWideLayout && !isShortHeight && pluginFullLayout == null
     var isMvReady by remember { mutableStateOf(false) }
     LaunchedEffect(allowMvBackground, mvBackgroundEnabled, mvUrl) {
         if (!allowMvBackground || !mvBackgroundEnabled || mvUrl.isNullOrBlank()) {
@@ -1006,7 +1012,7 @@ private fun FullPlayerScreenContent(
         }
     }
 
-    val pluginParts = if (pluginFullLayout != null || pluginWideLayout != null || pluginLyricsLayout != null) {
+    val layoutParts = if (useShortLayout || pluginFullLayout != null || pluginWideLayout != null || pluginLyricsLayout != null) {
         FullPlayerLayoutParts(
             title = displayedTitle,
             artist = displayedArtist,
@@ -1195,6 +1201,32 @@ private fun FullPlayerScreenContent(
             )
         }
 
+        // 手机横屏两栏播放页：左栏封面铺满并渐隐，右栏信息卡片列表
+        if (useShortLayout && layoutParts != null) {
+            FullPlayerShortHost(
+                parts = layoutParts,
+                viewModel = viewModel,
+                commentsState = commentsState,
+                cardLayout = cardLayout,
+                cardEntries = cardEntries,
+                allCardsHidden = allCardsHidden || !showInfoCards,
+                isPlayerVisible = isPlayerVisible,
+                isLyricsFullScreen = isLyricsFullScreen,
+                dynamicCoverEnabled = dynamicCoverEnabled,
+                dynamicCoverUrl = dynamicCoverUrl,
+                dynamicCoverCacheKey = dynamicCoverCacheKey,
+                onEditCardsClick = { showCardEditorSheet = true },
+                onCardArtistClick = cardArtistClick,
+                onCardAlbumClick = cardAlbumClick,
+                onDragStart = { isGestureStartedAtTop = true },
+                onDragDelta = { delta -> offsetY = (offsetY + delta).coerceAtLeast(0f) },
+                onDragRelease = { velocity -> handleDragRelease(velocity = velocity) },
+                hazeState = hazeState,
+                lyricsCoverage = lyricsCoverage,
+                lyricsBackDismissState = lyricsBackDismissState
+            )
+        }
+
         // 竖排列表：手机、侧栏与竖屏全屏。横屏铺开时贴面板停靠侧固定不动、随进度淡出，让位给宽屏两栏
         if (showColumnLayout) {
             val viewportCoordsState = remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1299,8 +1331,8 @@ private fun FullPlayerScreenContent(
                         bottom = (if (allCardsHidden || !showInfoCards) MelodiaSpacing.md else 80.dp) + melodiaNavigationBarBottomPadding()
                     )
                 ) {
-                    if (pluginFullLayout != null && !pluginFullLayout.hostContent && pluginParts != null) {
-                        fullPlayerPluginSection(pluginFullLayout, pluginParts, isLandscape) { barModifier ->
+                    if (pluginFullLayout != null && !pluginFullLayout.hostContent && layoutParts != null) {
+                        fullPlayerPluginSection(pluginFullLayout, layoutParts, isLandscape) { barModifier ->
                             FullPlayerSourceBar(
                                 playContext = playContext,
                                 podcastRadioName = podcast.radioName,
@@ -1635,15 +1667,15 @@ private fun FullPlayerScreenContent(
                 onSeek = viewModel::seekToTime,
                 onLyricsVisibleChange = { isWideLyricsVisible = it },
                 leftFraction = pluginWideLayout?.frame?.split,
-                pluginLeftColumn = if (pluginWideLayout != null && !pluginWideLayout.hostContent && pluginParts != null) {
+                pluginLeftColumn = if (pluginWideLayout != null && !pluginWideLayout.hostContent && layoutParts != null) {
                     {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
                             CompositionLocalProvider(
-                                LocalLayoutCoverColors provides pluginParts.coverColors,
-                                LocalLayoutEnvironment provides pluginParts.environment(pluginWideLayout.pluginId)
+                                LocalLayoutCoverColors provides layoutParts.coverColors,
+                                LocalLayoutEnvironment provides layoutParts.environment(pluginWideLayout.pluginId)
                             ) {
-                                PlayerLayoutView(pluginWideLayout.select(maxWidth.value, isLandscape), Modifier.fillMaxSize(), pluginParts.binding::prepare) { node, nodeModifier ->
-                                    pluginParts.Component(node, nodeModifier)
+                                PlayerLayoutView(pluginWideLayout.select(maxWidth.value, isLandscape), Modifier.fillMaxSize(), layoutParts.binding::prepare) { node, nodeModifier ->
+                                    layoutParts.Component(node, nodeModifier)
                                 }
                             }
                         }
@@ -1719,8 +1751,8 @@ private fun FullPlayerScreenContent(
                 isLyricsFullScreen = false
                 onNavigateToPrivateChat(uid)
             },
-            pluginContent = if (pluginLyricsLayout != null && !pluginLyricsLayout.hostContent && pluginParts != null) {
-                { slots -> LyricsPagePluginContent(pluginLyricsLayout, pluginParts, isLandscape, slots) }
+            pluginContent = if (pluginLyricsLayout != null && !pluginLyricsLayout.hostContent && layoutParts != null) {
+                { slots -> LyricsPagePluginContent(pluginLyricsLayout, layoutParts, isLandscape, slots) }
             } else {
                 null
             },
@@ -1792,7 +1824,7 @@ private fun FullPlayerScreenContent(
             defaultDownloadQuality = defaultDownloadQuality,
             askDownloadQuality = askDownloadQuality,
             showMiniLyric = showMiniLyric,
-            showFillScreenToggle = canFillWithCards,
+            showFillScreenToggle = canFillWithCards && !useShortLayout,
             fillPlayerFirstScreen = fillPlayerFirstScreen,
             showLyricsCardTranslation = lyricsCardShowTranslation,
             mvBackgroundEnabled = mvBackgroundEnabled,
@@ -2184,3 +2216,75 @@ fun rememberPlaybackInfoDisplay(
 @Composable
 fun rememberPlaybackQualityLabel(viewModel: PlayerViewModel, mediaId: String, isPodcast: Boolean): String? =
     rememberPlaybackQualityDisplay(viewModel, mediaId, isPodcast)?.label
+
+@Composable
+private fun FullPlayerShortHost(
+    parts: FullPlayerLayoutParts,
+    viewModel: PlayerViewModel,
+    commentsState: CommentsState,
+    cardLayout: List<FullPlayerCardSetting>,
+    cardEntries: List<PlayerCardEntry>,
+    allCardsHidden: Boolean,
+    isPlayerVisible: Boolean,
+    isLyricsFullScreen: Boolean,
+    dynamicCoverEnabled: Boolean,
+    dynamicCoverUrl: String?,
+    dynamicCoverCacheKey: String?,
+    onEditCardsClick: () -> Unit,
+    onCardArtistClick: (Long) -> Unit,
+    onCardAlbumClick: (Long) -> Unit,
+    onDragStart: () -> Unit,
+    onDragDelta: (Float) -> Unit,
+    onDragRelease: (Float) -> Unit,
+    hazeState: HazeState,
+    lyricsCoverage: LyricsOverlayCoverage,
+    lyricsBackDismissState: BackDismissState
+) {
+    FullPlayerShortLayout(
+        parts = parts,
+        duration = if (parts.duration > 0L) parts.duration else (parts.songState.songDetail?.dt ?: 0L),
+        allCardsHidden = allCardsHidden,
+        onDisableRoaming = { viewModel.playerManager.disableRoaming() },
+        onDisableIntelligence = { viewModel.playerManager.disableIntelligence() },
+        dynamicCoverEnabled = dynamicCoverEnabled,
+        dynamicCoverUrl = dynamicCoverUrl,
+        dynamicCoverCacheKey = dynamicCoverCacheKey,
+        isDynamicCoverPlaying = parts.isPlaying && !isLyricsFullScreen && isPlayerVisible,
+        onDynamicCoverPlaybackFailed = viewModel::onDynamicCoverPlaybackFailed,
+        onDragStart = onDragStart,
+        onDragDelta = onDragDelta,
+        onDragRelease = onDragRelease,
+        infoCards = {
+            fullPlayerInfoSection(
+                songState = parts.songState,
+                colors = parts.colors,
+                commentsState = commentsState,
+                currentLyricIndex = parts.currentLyricIndex,
+                animateLyricsMesh = parts.animateLyricsMesh,
+                showLyricsCardTranslation = parts.showLyricsCardTranslation,
+                cardLayout = cardLayout,
+                cardEntries = cardEntries,
+                onOpenFullScreenLyrics = parts.onOpenFullScreenLyrics,
+                aiGuideAvailable = parts.aiGuideAvailable,
+                aiGuideViewModel = parts.aiGuideViewModel,
+                showAiGuideInCard = parts.showAiGuideInCard,
+                onToggleAiGuideInCard = parts.onToggleAiGuideInCard,
+                onOpenFullScreenAiGuide = parts.onOpenFullScreenAiGuide,
+                onOpenAiGuideSettings = parts.onOpenAiGuideSettings,
+                onCommentsClick = parts.onCommentsClick,
+                onRetryComments = viewModel::retryComments,
+                onFollowArtistClick = { artistId -> viewModel.toggleArtistFollow(artistId) },
+                onArtistClick = onCardArtistClick,
+                onEditCardsClick = onEditCardsClick,
+                onAlbumClick = onCardAlbumClick,
+                onSelectArtist = { index -> viewModel.selectArtist(index) }
+            )
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .haze(hazeState)
+            .drawWithContent {
+                if (!lyricsCoverage.isCovering || lyricsBackDismissState.fraction > 0f) drawContent()
+            }
+    )
+}

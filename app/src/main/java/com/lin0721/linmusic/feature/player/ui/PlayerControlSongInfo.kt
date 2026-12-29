@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,13 +88,14 @@ fun SongInfo(
     onPersonalFmModeClick: (() -> Unit)? = null,
     workName: String? = null,
     translatedName: String? = null,
-    copyTitle: String = title
+    copyTitle: String = title,
+    topPadding: Dp = 12.dp
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = MelodiaSpacing.lg)
-            .padding(top = 12.dp),
+            .padding(top = topPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

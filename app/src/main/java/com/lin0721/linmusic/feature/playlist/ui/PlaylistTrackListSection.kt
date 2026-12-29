@@ -88,6 +88,7 @@ fun LazyListScope.playlistTrackItems(
     // 混排进歌单的外部平台歌曲，歌名后显示来源角标
     externalPlatforms: Map<Long, MusicPlatform> = emptyMap(),
     showIndex: Boolean = false,
+    showCover: Boolean = true,
     rank: PlaylistRankState? = null,
     animateItems: Boolean = false,
     onSwipeToQueue: ((Track) -> Unit)? = null
@@ -122,6 +123,7 @@ fun LazyListScope.playlistTrackItems(
                 indexDigits = indexDigits,
                 indexSubLabel = rank?.trends?.get(track.id)?.shortLabel(S),
                 highlightTopIndex = rank != null,
+                showCover = showCover,
                 // 多选态下不可播放的歌曲也能勾选
                 enabled = selecting || track.id !in unplayableIds,
                 copyable = !selecting,
@@ -181,6 +183,7 @@ fun LazyListScope.playlistAlbumWorkItems(
     selectionUi: TrackSelectionUi = TrackSelectionUi(),
     externalPlatforms: Map<Long, MusicPlatform> = emptyMap(),
     showIndex: Boolean = false,
+    showCover: Boolean = true,
     animateItems: Boolean = false,
     onSwipeToQueue: ((Track) -> Unit)? = null
 ) {
@@ -257,7 +260,7 @@ fun LazyListScope.playlistAlbumWorkItems(
                         isPlaying = isPlaying,
                         index = if (!isInWork && showIndex) item.trackIndex + 1 else null,
                         indexDigits = indexDigits,
-                        showCover = !isInWork,
+                        showCover = showCover && !isInWork,
                         enabled = selecting || track.id !in unplayableIds,
                         copyable = !selecting,
                         selectionChecked = if (selecting) track.id in selectionUi.selectedIds else null,

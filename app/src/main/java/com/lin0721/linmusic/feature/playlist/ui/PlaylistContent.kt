@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,7 @@ import com.lin0721.linmusic.core.ui.theme.LocalUiMotion
 import com.lin0721.linmusic.core.model.PlaylistDetail
 import com.lin0721.linmusic.core.ui.interaction.pressable
 import com.lin0721.linmusic.core.ui.theme.FallbackBase
+import com.lin0721.linmusic.core.ui.theme.LocalMelodiaShortHeight
 import com.lin0721.linmusic.core.ui.theme.MelodiaColors
 import com.lin0721.linmusic.core.ui.theme.MelodiaPress
 import com.lin0721.linmusic.core.ui.theme.PillRadius
@@ -228,11 +230,12 @@ fun PlaylistContent(
                 externalPlatforms.containsKey(targetTrackId)
             )
     }
-    // 曲目行在 LazyColumn 里的起始下标：header + 视条件出现的胶囊行/日期行
-    val trackListStartIndex = 1 +
+    val isShortHeight = LocalMelodiaShortHeight.current
+    // 曲目行在 LazyColumn 里的起始下标：header + 视条件出现的胶囊行/日期行；矮屏只有专辑的 header 在列表里，日期行固定在列表外
+    val trackListStartIndex = (if (!isShortHeight || isAlbum) 1 else 0) +
         (if (showOwnedActionPills) 1 else 0) +
-        (if (playlist.id == -1L && showHistoryDatePicker) 1 else 0) +
-        (if (playlist.id == -2L) 1 else 0)
+        (if (playlist.id == -1L && showHistoryDatePicker && !isShortHeight) 1 else 0) +
+        (if (playlist.id == -2L && !isShortHeight) 1 else 0)
 
     val targetIndexInFiltered = remember(filteredTracks, albumWorkItems, hasWorkGroups, targetTrackId) {
         when {
@@ -282,7 +285,7 @@ fun PlaylistContent(
         val itemInfo = info.visibleItemsInfo.find { it.index == itemIndex }
         if (itemInfo != null) {
             //可视区域要从 overlayHeight 之后算起，否则会偏上
-            val overlayHeightPx = with(density) { overlayHeight.toPx() }
+            val overlayHeightPx = if (isShortHeight) 0f else with(density) { overlayHeight.toPx() }
             val visibleTop = info.viewportStartOffset + overlayHeightPx
             val visibleCenter = (visibleTop + info.viewportEndOffset) / 2f
             val itemCenter = itemInfo.offset + itemInfo.size / 2f
@@ -348,7 +351,155 @@ fun PlaylistContent(
         onExitSelection()
     }
 
-    Box(modifier = Modifier.fillMaxSize().onPlaced { pageCoordinates[0] = it }) {
+    val locateCurrentTrack: () -> Unit = {
+        targetTrackId?.let { id ->
+            animateSortTransition = false
+            if (searchQuery.isNotEmpty()) searchQuery = ""
+            pendingLocateTrackId = id
+            if (sortedTracks.none { it.id == id }) onLocateTrack(id)
+        }
+    }
+
+    val openAlbumArtist: (Long) -> Unit = { artistId ->
+        val entityId = artistEntityIds[artistId]
+        if (entityId != null && onArtistEntityClick != null) onArtistEntityClick(entityId) else onArtistClick(artistId)
+    }
+
+    // 歌曲区，上下排和左右分栏共用；矮屏专辑左栏已有整张封面，行内改用序号
+    val isShortAlbum = isShortHeight && isAlbum
+    val trackItems: LazyListScope.() -> Unit = {
+        if (hasWorkGroups) {
+            playlistAlbumWorkItems(
+                items              = albumWorkItems,
+                totalTrackCount    = filteredTracks.size,
+                collapsedKeys      = collapsedWorkKeys,
+                currentTrackId     = currentTrackId,
+                isPlaying          = isPlaying,
+                likedSongIds       = likedSongIds,
+                isLoggedIn         = isLoggedIn,
+                onPlaySong         = onPlaySong,
+                onToggleWork       = { headerKey ->
+                    collapsedWorkKeys = if (headerKey in collapsedWorkKeys) {
+                        collapsedWorkKeys - headerKey
+                    } else {
+                        collapsedWorkKeys + headerKey
+                    }
+                },
+                onPlayWork         = onPlayWork,
+                onAddWorkToPlayNext = onAddWorkToPlayNext,
+                onLikeClick        = onLikeClick,
+                onQuickLike        = onQuickLike,
+                showLikedBadge     = showLikedBadge,
+                onOpenCollectSheet = { collectSongId = it },
+                onMoreClick        = { activeSongMoreOptions = it },
+                trackPlayCounts    = trackPlayCounts,
+                unplayableIds      = unplayableIds,
+                selectionUi        = selectionUi,
+                externalPlatforms  = externalPlatforms,
+                showIndex          = showTrackIndex || isShortAlbum,
+                showCover          = !isShortAlbum,
+                animateItems       = pendingLocateTrackId == null,
+                onSwipeToQueue     = onAddToPlayNext
+            )
+        } else {
+            playlistTrackItems(
+                tracks             = filteredTracks,
+                currentTrackId     = currentTrackId,
+                isPlaying          = isPlaying,
+                likedSongIds       = likedSongIds,
+                isLoggedIn         = isLoggedIn,
+                onPlaySong         = onPlaySong,
+                onLikeClick        = onLikeClick,
+                onQuickLike        = onQuickLike,
+                showLikedBadge     = showLikedBadge,
+                onOpenCollectSheet = { collectSongId = it },
+                onToggleLike       = onToggleLike,
+                onMoreClick        = { activeSongMoreOptions = it },
+                trackPlayCounts    = trackPlayCounts,
+                unplayableIds      = unplayableIds,
+                selectionUi        = selectionUi,
+                externalPlatforms  = externalPlatforms,
+                showIndex          = showTrackIndex || isShortAlbum,
+                showCover          = !isShortAlbum,
+                rank               = rank,
+                animateItems       = animateSortTransition && searchQuery.isEmpty() && pendingLocateTrackId == null,
+                onSwipeToQueue     = onAddToPlayNext
+            )
+        }
+    }
+
+    if (isShortHeight) {
+        PlaylistShortSplitContent(
+            playlist = playlist,
+            isAlbum = isAlbum,
+            isDailyRecommend = isDailyRecommend,
+            totalTrackCount = totalTrackCount,
+            filteredTracks = filteredTracks,
+            trackItems = trackItems,
+            listState = listState,
+            currentTrackId = currentTrackId,
+            isPlaying = isPlaying,
+            showTrackIndex = showTrackIndex,
+            recommendedSongs = recommendedSongs,
+            dominantColor = dominantColor,
+            onColorCalculated = { dominantColor = it },
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            searchBarRevealState = searchBarRevealState,
+            sortOption = sortOption,
+            onSortOptionReset = { sortOption = PlaylistSortOption.DEFAULT },
+            onOpenSortSheet = { showSortSheet = true },
+            onBack = onBack,
+            onPlayRecommendedSong = onPlayRecommendedSong,
+            onAddToPlayNext = onAddToPlayNext,
+            onPlayAll = onPlayAll,
+            onShuffleToggle = onShuffleToggle,
+            isShuffleActive = isShuffleActive,
+            isCurrentlyPlayingThis = isCurrentlyPlayingThis,
+            isSubscribed = isSubscribed,
+            onSubscribeClick = onSubscribeClick,
+            onCommentsClick = onCommentsClick,
+            onMoreClick = onMoreClick,
+            isLikedSongsPlaylistView = isLikedSongsPlaylistView,
+            canRemoveFromPlaylist = canRemoveFromPlaylist,
+            onShareClick = onShareClick,
+            onDownloadClick = onDownloadClick,
+            onCreatorClick = onCreatorClick,
+            artistEntityIds = artistEntityIds,
+            onArtistClick = openAlbumArtist,
+            historyDates = historyDates,
+            historySongsLoading = historySongsLoading,
+            showHistoryDatePicker = showHistoryDatePicker,
+            selectedHistoryDate = selectedHistoryDate,
+            onSelectedHistoryDateChange = onSelectedHistoryDateChange,
+            onLoadHistoryDetail = onLoadHistoryDetail,
+            onLoadDailyRecommend = onLoadDailyRecommend,
+            onAddMusicClick = onAddMusicClick,
+            onEditOrderClick = onEditOrderClick,
+            onEditInfoClick = onEditInfoClick,
+            isLoadingMoreTracks = isLoadingMoreTracks,
+            loadMoreTracksError = loadMoreTracksError,
+            onLoadMoreTracks = onLoadMoreTracks,
+            showLocateButton = showLocateButton,
+            onLocateClick = locateCurrentTrack,
+            selectionUi = selectionUi,
+            selectionActions = selectionActions,
+            onToggleSelectAll = onToggleSelectAll,
+            onExitSelection = onExitSelection,
+            canSubscribe = canSubscribe ?: (!isLikedSongsPlaylistView && !canRemoveFromPlaylist && !com.lin0721.linmusic.core.plugin.isPluginCollectionId(playlist.id)),
+            canComment = canComment ?: !com.lin0721.linmusic.core.plugin.isPluginCollectionId(playlist.id),
+            canShare = canShare ?: !com.lin0721.linmusic.core.plugin.isPluginCollectionId(playlist.id),
+            isKugou = isKugou,
+            platform = platform,
+            overlayLikedHeart = overlayLikedHeart,
+            rank = rank,
+            onSelectRankPeriod = onSelectRankPeriod,
+            onSelectRankFilter = onSelectRankFilter,
+            onRetryRankSwitch = onRetryRankSwitch,
+            onRefreshRecommendations = onRefreshRecommendations,
+            onAddRecommendSong = onAddRecommendSong
+        )
+    } else Box(modifier = Modifier.fillMaxSize().onPlaced { pageCoordinates[0] = it }) {
 
         // ── 1. 滚动内容：整体随 revealPx 下移，让出顶部空间给搜索栏 ───────────
         LazyColumn(
@@ -414,14 +565,7 @@ fun PlaylistContent(
                             overlayLikedHeart = overlayLikedHeart,
                             isAlbum = isAlbum,
                             artistEntityIds = artistEntityIds,
-                            onArtistClick = { artistId ->
-                                val entityId = artistEntityIds[artistId]
-                                if (entityId != null && onArtistEntityClick != null) {
-                                    onArtistEntityClick(entityId)
-                                } else {
-                                    onArtistClick(artistId)
-                                }
-                            }
+                            onArtistClick = openAlbumArtist
                         )
                     }
                 }
@@ -489,62 +633,7 @@ fun PlaylistContent(
             } else if (rank != null && rankSwitching) {
                 rankSwitchItem(rank, onRetryRankSwitch)
             } else {
-                if (hasWorkGroups) {
-                    playlistAlbumWorkItems(
-                        items              = albumWorkItems,
-                        totalTrackCount    = filteredTracks.size,
-                        collapsedKeys      = collapsedWorkKeys,
-                        currentTrackId     = currentTrackId,
-                        isPlaying          = isPlaying,
-                        likedSongIds       = likedSongIds,
-                        isLoggedIn         = isLoggedIn,
-                        onPlaySong         = onPlaySong,
-                        onToggleWork       = { headerKey ->
-                            collapsedWorkKeys = if (headerKey in collapsedWorkKeys) {
-                                collapsedWorkKeys - headerKey
-                            } else {
-                                collapsedWorkKeys + headerKey
-                            }
-                        },
-                        onPlayWork         = onPlayWork,
-                        onAddWorkToPlayNext = onAddWorkToPlayNext,
-                        onLikeClick        = onLikeClick,
-                        onQuickLike        = onQuickLike,
-                        showLikedBadge     = showLikedBadge,
-                        onOpenCollectSheet = { collectSongId = it },
-                        onMoreClick        = { activeSongMoreOptions = it },
-                        trackPlayCounts    = trackPlayCounts,
-                        unplayableIds      = unplayableIds,
-                        selectionUi        = selectionUi,
-                        externalPlatforms  = externalPlatforms,
-                        showIndex          = showTrackIndex,
-                        animateItems       = pendingLocateTrackId == null,
-                        onSwipeToQueue     = onAddToPlayNext
-                    )
-                } else {
-                    playlistTrackItems(
-                        tracks             = filteredTracks,
-                        currentTrackId     = currentTrackId,
-                        isPlaying          = isPlaying,
-                        likedSongIds       = likedSongIds,
-                        isLoggedIn         = isLoggedIn,
-                        onPlaySong         = onPlaySong,
-                        onLikeClick        = onLikeClick,
-                        onQuickLike        = onQuickLike,
-                        showLikedBadge     = showLikedBadge,
-                        onOpenCollectSheet = { collectSongId = it },
-                        onToggleLike       = onToggleLike,
-                        onMoreClick        = { activeSongMoreOptions = it },
-                        trackPlayCounts    = trackPlayCounts,
-                        unplayableIds      = unplayableIds,
-                        selectionUi        = selectionUi,
-                        externalPlatforms  = externalPlatforms,
-                        showIndex          = showTrackIndex,
-                        rank               = rank,
-                        animateItems       = animateSortTransition && searchQuery.isEmpty() && pendingLocateTrackId == null,
-                        onSwipeToQueue     = onAddToPlayNext
-                    )
-                }
+                trackItems()
 
                 if (isLoadingMoreTracks) {
                     item(key = "track_load_more") {
@@ -641,15 +730,7 @@ fun PlaylistContent(
         // 定位到正在播放的歌曲，只有目标属于本歌单且不在可见范围内才出现
         if (showLocateButton && !selectionUi.active) {
             FloatingActionButton(
-                onClick = {
-                    val id = targetTrackId ?: return@FloatingActionButton
-                    animateSortTransition = false
-                    if (searchQuery.isNotEmpty()) searchQuery = ""
-                    pendingLocateTrackId = id
-                    if (sortedTracks.none { it.id == id }) {
-                        onLocateTrack(id)
-                    }
-                },
+                onClick = locateCurrentTrack,
                 containerColor = MaterialTheme.colorScheme.primary,
                 shape = CircleShape,
                 modifier = Modifier
