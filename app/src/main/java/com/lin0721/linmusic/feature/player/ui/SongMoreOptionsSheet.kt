@@ -118,6 +118,7 @@ fun SongMoreOptionsSheet(
     songId: Long? = null,
     isPersonalFm: Boolean = false,
     personalFmMode: PersonalFmMode = PersonalFmMode.DEFAULT,
+    showFmModeOption: Boolean = true,
     onPersonalFmModeClick: () -> Unit = {},
     onDisablePersonalFm: () -> Unit = {}
 ) {
@@ -279,17 +280,19 @@ fun SongMoreOptionsSheet(
             }
 
             if (isPersonalFm) {
-                OptionRow(
-                    icon = MelodiaIcons.Radio,
-                    text = coreStrings.switchFmModeItem(queueStrings.fmModeName(personalFmMode)),
-                    onClick = {
-                        scope.launch {
-                            sheetState.hide()
-                            onDismiss()
-                            onPersonalFmModeClick()
+                if (showFmModeOption) {
+                    OptionRow(
+                        icon = MelodiaIcons.Radio,
+                        text = coreStrings.switchFmModeItem(queueStrings.fmModeName(personalFmMode)),
+                        onClick = {
+                            scope.launch {
+                                sheetState.hide()
+                                onDismiss()
+                                onPersonalFmModeClick()
+                            }
                         }
-                    }
-                )
+                    )
+                }
                 OptionRow(
                     icon = MelodiaIcons.Close,
                     text = queueStrings.exitPersonalFm,

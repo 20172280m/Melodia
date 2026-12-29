@@ -334,6 +334,8 @@ private fun FullPlayerScreenContent(
     val playContext by viewModel.playerManager.playContext.collectAsStateWithLifecycle()
     val playSource by viewModel.playerManager.playSource.collectAsStateWithLifecycle()
     val personalFmMode by viewModel.personalFmMode.collectAsStateWithLifecycle()
+    val personalFmModes by viewModel.personalFmModes.collectAsStateWithLifecycle()
+    val canSwitchFmMode = personalFmModes.isNotEmpty()
     val isPersonalFm = playContext == PlaybackController.CONTEXT_PERSONAL_FM
     val sleepTimerRemaining by viewModel.sleepTimerRemaining.collectAsStateWithLifecycle()
     val commentsState by viewModel.commentsState.collectAsStateWithLifecycle()
@@ -1073,7 +1075,7 @@ private fun FullPlayerScreenContent(
             onSleepTimerClick = { showTimerSheet = true },
             onCommentsClick = { showCommentsSheet = true },
             personalFmMode = personalFmMode,
-            onPersonalFmModeClick = { showPersonalFmModeSheet = true },
+            onPersonalFmModeClick = if (canSwitchFmMode) ({ showPersonalFmModeSheet = true }) else null,
             onTrashFm = viewModel::trashCurrentFmSong,
             onCoverLongClick = onCoverLongClick,
             playerButtonLayout = playerButtonLayout,
@@ -1357,7 +1359,7 @@ private fun FullPlayerScreenContent(
                         onDisableRoaming = { viewModel.playerManager.disableRoaming() },
                         onDisableIntelligence = { viewModel.playerManager.disableIntelligence() },
                         personalFmMode = personalFmMode,
-                        onPersonalFmModeClick = { showPersonalFmModeSheet = true },
+                        onPersonalFmModeClick = if (canSwitchFmMode) ({ showPersonalFmModeSheet = true }) else null,
                         onTrashFm = viewModel::trashCurrentFmSong,
                         onOutputDeviceClick = { showOutputDeviceSheet = true },
                         onQueueClick = { showQueueSheet = true },
@@ -1553,7 +1555,7 @@ private fun FullPlayerScreenContent(
                         onToggleSubscribe = viewModel::toggleSubscribe,
                         isPersonalFm = isPersonalFm,
                         personalFmMode = personalFmMode,
-                        onPersonalFmModeClick = { showPersonalFmModeSheet = true },
+                        onPersonalFmModeClick = if (canSwitchFmMode) ({ showPersonalFmModeSheet = true }) else null,
                         workName = resolvedTrackWork.workName,
                         translatedName = resolvedTrackWork.translatedName,
                         copyTitle = displayedTitle
@@ -1805,6 +1807,7 @@ private fun FullPlayerScreenContent(
             onSpeedSelected = onSelectPodcastSpeed,
             onSpeedDismiss = { showSpeedSheet = false },
             personalFmMode = personalFmMode,
+            personalFmModes = personalFmModes,
             showPersonalFmModeSheet = showPersonalFmModeSheet,
             qualityDetail = if (showQualityDetailSheet) qualityDisplay else null,
             onQualityDetailDismiss = { showQualityDetailSheet = false },

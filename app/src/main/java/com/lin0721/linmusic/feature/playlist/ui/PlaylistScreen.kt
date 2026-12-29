@@ -363,8 +363,8 @@ fun PlaylistScreen(
                 val canComment = !state.isReadOnlyKugou && (isExternalRepo || (state.playlist.id > 0L && !isPluginCollectionId(state.playlist.id)))
                 val canShare = state.shareRawId(isAlbum) != null
                 val isShuffleActive = playMode == PlayMode.SHUFFLE
-                // 当前播放队列的来源是否就是这个歌单（playContext 存的是歌单名）
-                val isThisPlaylistContext = playContext == state.playlist.name
+                // 当前播放队列的来源是否就是这个歌单（playContext 存的是来源名）
+                val isThisPlaylistContext = playContext == state.playSourceName(S)
                 val isCurrentlyPlayingThis = isThisPlaylistContext && isPlaying
 
                 // 进入/退出重排模式复用 MelodiaNavHost 的整屏切换动效（滑入+淡入/滑出+淡出），
@@ -810,7 +810,11 @@ fun PlaylistScreen(
                             unifiedTracks[track.id]?.let(SongShareLink::from)
                                 ?: externalTracks[track.id]?.let(SongShareLink::from)
                                 ?: track.id.takeIf { it > 0L && !isExternalRepo && it !in externalPlatforms }?.let(SongShareLink::netease)
-                        }
+                        },
+                        rank = state.rank,
+                        onSelectRankPeriod = viewModel::selectRankPeriod,
+                        onSelectRankFilter = viewModel::selectRankFilter,
+                        onRetryRankSwitch = viewModel::retryRankSwitch
                     )
                 }
                 }
@@ -1231,7 +1235,7 @@ fun PlaylistScreen(
                                 }
                             )
                         }
-                        if (!isPluginCollectionId(playlist.id)) {
+                        if (isExternalRepo || !isPluginCollectionId(playlist.id)) {
                             add(
                                 PlaylistMenuItem(
                                     icon = MelodiaIcons.Download,
