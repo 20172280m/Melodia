@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import com.lin0721.linmusic.LocalOpenSongComments
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequest
 import com.lin0721.linmusic.feature.playlist.domain.AlbumWork
 import com.lin0721.linmusic.feature.playlist.domain.AlbumWorkListItem
 import com.lin0721.linmusic.feature.playlist.domain.buildAlbumWorkList
@@ -151,6 +153,7 @@ fun PlaylistContent(
     platform: MusicPlatform = if (isKugou) MusicPlatform.KUGOU else MusicPlatform.NETEASE,
     overlayLikedHeart: Boolean = false,
     resolveSongLink: ((Track) -> String?)? = null,
+    resolveCommentRequest: ((Track) -> SongCommentRequest?)? = null,
     rank: PlaylistRankState? = null,
     onSelectRankPeriod: (UnifiedRankPeriod) -> Unit = {},
     onSelectRankFilter: (RankFilter) -> Unit = {},
@@ -846,6 +849,8 @@ fun PlaylistContent(
 
     if (activeSongMoreOptions != null) {
         val track = activeSongMoreOptions!!
+        val openSongComments = LocalOpenSongComments.current
+        val commentRequest = remember(track, resolveCommentRequest) { resolveCommentRequest?.invoke(track) }
         // 外部混排或酷狗曲目不走网易云下载/好友分享
         val isExternal = track.id in externalPlatforms
         val isKugouOrExternal = isExternal || isKugou || track.id < 0L
@@ -875,6 +880,7 @@ fun PlaylistContent(
             } else {
                 null
             },
+            onCommentsClick = commentRequest?.let { req -> { openSongComments(req) } },
             onShareClick = { clickedTrack ->
                 shareTarget = clickedTrack to !isKugouOrExternal
             },

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.localmusic.data.toSearchCatalog
 import com.lin0721.linmusic.core.localmusic.domain.LocalAlbum
@@ -276,7 +277,10 @@ private fun ResultsContent(
         onPlayNext = viewModel::addTrackToPlayNext,
         onPrepareCollect = viewModel::prepareCollectDialog,
         onSaveCollect = viewModel::savePlaylistCollection,
-        onCreateAndAdd = viewModel::createPlaylistAndAddSong
+        onCreateAndAdd = viewModel::createPlaylistAndAddSong,
+        resolveCommentRequest = { track ->
+            SongCommentRequests.fromTrack(track, unified = unifiedTracks[track.id])
+        }
     )
     val activePlatformResults = remember(platformResultsByType, platformSelectedTypes, enabledPlatforms) {
         platformResultsByType.mapNotNull { (p, byType) ->

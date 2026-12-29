@@ -65,6 +65,8 @@ import com.lin0721.linmusic.core.player.equalizer.EqualizerRepository
 import com.lin0721.linmusic.core.songlike.SongLikeRepository
 import com.lin0721.linmusic.core.songlike.SongLikeRepositoryImpl
 import com.lin0721.linmusic.core.comment.data.QQAwareCommentRepository
+import com.lin0721.linmusic.core.comment.domain.SongCommentController
+import com.lin0721.linmusic.core.platform.PlatformEnablement
 import com.lin0721.linmusic.core.qq.QqCommentService
 import com.lin0721.linmusic.core.playlistexternal.ExternalSongLikes
 import com.lin0721.linmusic.core.player.PlaybackController
@@ -267,6 +269,19 @@ val repositoryModule = module {
     // 评论数据仓储（core/comment 共享能力），外部平台歌曲的评论线程分流到 QQ 音乐
     single { CommentRepositoryImpl(get()) }
     single<CommentRepository> { QQAwareCommentRepository(get<CommentRepositoryImpl>(), get<QqCommentService>()) }
+
+    // 全局单曲评论控制器（Android 与桌面端共用，独立于播放器与歌单控制器）
+    single {
+        SongCommentController(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            commentRepository = get(),
+            resourceProvider = get(),
+            userPreferences = get(),
+            qqSongIdResolver = get(),
+            platformCommentRouter = getOrNull(),
+            platformEnablement = getOrNull() ?: PlatformEnablement.AlwaysEnabled
+        )
+    }
 
     // 歌曲红心数据仓储（core/songlike 共享能力，按当前主平台隔离）
     single {

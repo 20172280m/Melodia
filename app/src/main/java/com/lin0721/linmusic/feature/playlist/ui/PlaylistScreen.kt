@@ -1,5 +1,6 @@
 package com.lin0721.linmusic.feature.playlist.ui
 
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.comment.presentation.commentViewerId
 import com.lin0721.linmusic.core.platform.PlatformMessages
 import com.lin0721.linmusic.core.platform.usesPlatformRepository
@@ -810,6 +811,13 @@ fun PlaylistScreen(
                             unifiedTracks[track.id]?.let(SongShareLink::from)
                                 ?: externalTracks[track.id]?.let(SongShareLink::from)
                                 ?: track.id.takeIf { it > 0L && !isExternalRepo && it !in externalPlatforms }?.let(SongShareLink::netease)
+                        },
+                        resolveCommentRequest = { track ->
+                            SongCommentRequests.fromTrack(
+                                track = track,
+                                unified = unifiedTracks[track.id],
+                                external = externalTracks[track.id]
+                            )
                         },
                         rank = state.rank,
                         onSelectRankPeriod = viewModel::selectRankPeriod,

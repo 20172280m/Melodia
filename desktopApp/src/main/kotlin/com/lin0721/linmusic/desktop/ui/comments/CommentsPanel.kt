@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +84,8 @@ fun CommentsPanel(
     val floorState by host.floorState.collectAsState()
     val userProfile by host.userProfile.collectAsState()
     val platformAccounts by host.platformAccounts.collectAsState()
+    val subtitle by host.subtitleFlow.collectAsState(initial = host.subtitle)
+    val sessionKey by host.sessionKeyFlow.collectAsState(initial = null)
     var floorOwner by remember { mutableStateOf<CommentItem?>(null) }
     val successState = state as? CommentsState.Success
     val commentPlatform = successState?.platform ?: MusicPlatform.NETEASE
@@ -90,8 +93,20 @@ fun CommentsPanel(
     val total = state.totalCount ?: 0
     var replyTarget by remember { mutableStateOf<CommentItem?>(null) }
     var deleteTarget by remember { mutableStateOf<CommentItem?>(null) }
+    LaunchedEffect(host, sessionKey) {
+        floorOwner = null
+        replyTarget = null
+        deleteTarget = null
+    }
     val focusRequester = remember { FocusRequester() }
-    val requireLogin = { navigator.showMessage(PlatformMessages.loginPlatformFirstPlaylistToast(commentPlatform)) }
+    val requireLogin = {
+        navigator.showMessage(PlatformMessages.loginPlatformFirstPlaylistToast(commentPlatform))
+        when (commentPlatform) {
+            MusicPlatform.NETEASE -> navigator.openLogin()
+            MusicPlatform.KUGOU, MusicPlatform.QQ -> navigator.openPlatformLogin(commentPlatform)
+            else -> Unit
+        }
+    }
     // 面板撤掉时一并收起楼层，下次打开回到评论列表
     DisposableEffect(Unit) { onDispose { host.closeFloor() } }
     val startReply: (CommentItem) -> Unit = { comment ->
@@ -109,7 +124,8 @@ fun CommentsPanel(
                 title = if (total > 0) S.desktop.commentsTitleWithCount(total) else S.playlist.commentsDesc,
                 closeDescription = S.desktop.closeComments,
                 onClose = onClose,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = 16.dp),
+                subtitle = subtitle
             )
             // 排序栏常驻顶部，不受内容区加载态影响；不支持排序的平台隐藏
             if (successState?.supportsSort != false) {
@@ -151,25 +167,27 @@ fun CommentsPanel(
                 }
             }
             // 输入栏常驻底部，不因中间内容状态消失；只读评论不提供
-            if (successState?.readOnly != true) CommentInputBar(
-                replyTarget = replyTarget,
-                composerState = composerState,
-                focusRequester = focusRequester,
-                onClearReplyTarget = { replyTarget = null },
-                onSubmit = { content ->
-                    if (currentUserId == null) {
-                        requireLogin()
-                    } else {
-                        val target = replyTarget
-                        if (target != null) {
-                            host.reply(target.commentId, content)
+            if (successState?.readOnly != true) key(host, sessionKey) {
+                CommentInputBar(
+                    replyTarget = replyTarget,
+                    composerState = composerState,
+                    focusRequester = focusRequester,
+                    onClearReplyTarget = { replyTarget = null },
+                    onSubmit = { content ->
+                        if (currentUserId == null) {
+                            requireLogin()
                         } else {
-                            host.submit(content)
+                            val target = replyTarget
+                            if (target != null) {
+                                host.reply(target.commentId, content)
+                            } else {
+                                host.submit(content)
+                            }
+                            replyTarget = null
                         }
-                        replyTarget = null
                     }
-                }
-            )
+                )
+            }
         }
         // 楼层详情盖在评论列表之上，不透明底并吞掉点击，避免操作穿透到下层
         AnimatedVisibility(

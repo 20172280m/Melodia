@@ -123,6 +123,7 @@ import com.lin0721.linmusic.core.ui.icons.MoreHoriz
 import com.lin0721.linmusic.core.ui.icons.PlaylistAdd
 import com.lin0721.linmusic.core.ui.icons.Share
 import com.lin0721.linmusic.core.ui.icons.Album
+import com.lin0721.linmusic.core.ui.icons.Comment
 import com.lin0721.linmusic.core.ui.icons.Group
 import com.lin0721.linmusic.core.ui.icons.HeartBroken
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -745,6 +746,12 @@ internal fun TrackMenu(
             MenuItem(S.playlist.reduceRecommend, icon = MelodiaIcons.HeartBroken, onClick = {
                 onDismiss()
                 reduce(track)
+            })
+        }
+        actions.resolveCommentRequest?.invoke(track)?.let { req ->
+            MenuItem(S.playlist.commentsDesc, icon = MelodiaIcons.Comment, onClick = {
+                onDismiss()
+                navigator.openSongComments(req)
             })
         }
         if (track.id > 0L) {

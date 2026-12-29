@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.lin0721.linmusic.LocalBottomOverlayInset
+import com.lin0721.linmusic.LocalOpenSongComments
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequest
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.model.Track
 import com.lin0721.linmusic.core.ui.back.MelodiaBackHandler
@@ -112,6 +114,7 @@ fun ArtistContent(
     onArtistEntityClick: ((String) -> Unit)? = null,
     onAlbumEntityClick: ((String) -> Unit)? = null,
     resolveSongLink: ((Track) -> String?)? = null,
+    resolveCommentRequest: ((Track) -> SongCommentRequest?)? = null,
     onShareArtistClick: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
@@ -418,6 +421,8 @@ fun ArtistContent(
 
     // 歌曲「更多操作」Bottom Sheet（下一首播放/喜欢/收藏到歌单/专辑；歌手详情页隐藏「歌手」项）
     optionsTrack?.let { track ->
+        val openSongComments = LocalOpenSongComments.current
+        val commentRequest = remember(track, resolveCommentRequest) { resolveCommentRequest?.invoke(track) }
         PlaylistSongOptionsSheet(
             track = track,
             isLiked = track.id in likedSongIds,
@@ -434,6 +439,7 @@ fun ArtistContent(
             onRequireLogin = onRequireLogin,
             showArtistOption = false,
             showAlbumOption = if (platform.usesPlatformRepository) track.al.id in albumEntityIds else true,
+            onCommentsClick = commentRequest?.let { req -> { openSongComments(req) } },
             onShareClick = { shareTarget = it },
             albumEntityIds = albumEntityIds,
             onAlbumEntityClick = onAlbumEntityClick

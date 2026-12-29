@@ -9,11 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.platform.UnifiedTrack
 import com.lin0721.linmusic.core.platform.toDisplayTrack
 import com.lin0721.linmusic.core.ui.icons.Album
+import com.lin0721.linmusic.core.ui.icons.Comment
 import com.lin0721.linmusic.core.ui.icons.Copy
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
 import com.lin0721.linmusic.core.ui.icons.Play
@@ -132,6 +134,15 @@ internal fun MenuScope.PlatformTrackMenuItems(
                 navigator.showMessage(AppI18n.current.playlist.toastLoginRequired)
             })
         }
+    }
+    val commentRequest = remember(track) {
+        SongCommentRequests.fromTrack(track.toDisplayTrack(), unified = track)
+    }
+    commentRequest?.let { req ->
+        MenuItem(S.playlist.commentsDesc, icon = MelodiaIcons.Comment, onClick = {
+            dismiss()
+            navigator.openSongComments(req)
+        })
     }
     val album = track.album
     val albumId = album?.id

@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.model.PlaylistDetail
 import com.lin0721.linmusic.core.model.Track
 import com.lin0721.linmusic.core.model.isLikedSongsPlaylist
@@ -531,7 +532,14 @@ private fun PlaylistContent(
         onCreateAndAdd = viewModel::createPlaylistAndAddSong,
         onDownloadAt = viewModel::downloadTrack,
         canDownload = { track -> track.id !in externalTracks && (isKugou || track.id > 0L) },
-        onRemove = removeTrack
+        onRemove = removeTrack,
+        resolveCommentRequest = { track ->
+            SongCommentRequests.fromTrack(
+                track = track,
+                unified = unifiedTracks[track.id],
+                external = externalTracks[track.id]
+            )
+        }
     )
 
     val commentsHost = remember(viewModel) { viewModel.asCommentsHost() }

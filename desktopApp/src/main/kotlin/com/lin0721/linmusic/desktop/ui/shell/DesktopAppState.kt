@@ -4,6 +4,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lin0721.linmusic.core.comment.domain.SongCommentController
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequest
 import com.lin0721.linmusic.core.platform.AlbumId
 import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.platform.PlatformEntityId
@@ -15,6 +17,7 @@ import com.lin0721.linmusic.core.ui.components.CoverPreviewRequest
 import com.lin0721.linmusic.desktop.data.LibraryMode
 import com.lin0721.linmusic.desktop.data.LibraryViewMode
 import com.lin0721.linmusic.desktop.ui.comments.CommentsHost
+import com.lin0721.linmusic.desktop.ui.comments.asCommentsHost
 import com.lin0721.linmusic.desktop.ui.home.HOME_TAB_ALL
 import com.lin0721.linmusic.desktop.ui.home.HOME_TAB_MUSIC
 import com.lin0721.linmusic.desktop.ui.library.LibraryExtraFilter
@@ -42,6 +45,7 @@ class DesktopAppState(
     val lyricsView: LyricsViewState,
     val pane: PaneLayoutState,
     private val library: LibraryViewControl,
+    private val songCommentController: SongCommentController? = null,
     private val persistDockOpen: (Boolean) -> Unit
 ) {
     var homePlatform by mutableStateOf(MusicPlatform.NETEASE)
@@ -89,6 +93,7 @@ class DesktopAppState(
         private set
     var playlistComments by mutableStateOf<CommentsHost?>(null)
         private set
+    val songCommentsHost: CommentsHost? = songCommentController?.asCommentsHost()
 
     // 歌单评论所属页面的栈帧，还原时只在同一栈帧上恢复该面板
     private var playlistCommentsEntryId: Long? = null
@@ -427,6 +432,17 @@ class DesktopAppState(
             playlistCommentsEntryId = backStack.currentEntry.id
             dockOverlay = DockOverlay.PlaylistComments
             applyDockOpen(true)
+        }
+    }
+
+    // 单曲评论不绑定当前页面，换页时保持展开以支持边看评论边跳转用户主页
+    fun openSongComments(request: SongCommentRequest) {
+        songCommentController?.open(request)
+        if (!isOverlayOpen(DockOverlay.SongComments)) {
+            record {
+                dockOverlay = DockOverlay.SongComments
+                applyDockOpen(true)
+            }
         }
     }
 

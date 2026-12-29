@@ -10,6 +10,7 @@ import com.lin0721.linmusic.core.auth.PlatformLoginViewModel
 import com.lin0721.linmusic.core.auth.LoginViewModel
 import com.lin0721.linmusic.core.auth.SessionMonitor
 import com.lin0721.linmusic.core.auth.UserPreferences
+import com.lin0721.linmusic.core.comment.domain.SongCommentController
 import com.lin0721.linmusic.core.deeplink.LinkPreviewResolver
 import com.lin0721.linmusic.core.deeplink.SongLinkRequests
 import com.lin0721.linmusic.core.dlna.DlnaCastManager
@@ -145,7 +146,8 @@ class DesktopAppDependencies internal constructor(
     aiGuideClientLazy: Lazy<AiGuideClient?> = lazyOf(null),
     aiGuideRepositoryLazy: Lazy<AiGuideRepository?> = lazyOf(null),
     aiGuideViewModelLazy: Lazy<AiGuideViewModel?> = lazyOf(null),
-    val songAvailability: SongAvailabilityCache? = null
+    val songAvailability: SongAvailabilityCache? = null,
+    songCommentControllerLazy: Lazy<SongCommentController?> = lazyOf(null)
 ) {
     val musicViewModel: MusicViewModel by musicViewModelLazy
     private val platformMusicViewModelProvider = platformMusicViewModelFactory
@@ -223,6 +225,7 @@ class DesktopAppDependencies internal constructor(
     val aiGuideClient: AiGuideClient? by aiGuideClientLazy
     val aiGuideRepository: AiGuideRepository? by aiGuideRepositoryLazy
     val aiGuideViewModel: AiGuideViewModel? by aiGuideViewModelLazy
+    val songCommentController: SongCommentController? by songCommentControllerLazy
 
     constructor(
         homeViewModel: HomeViewModel,

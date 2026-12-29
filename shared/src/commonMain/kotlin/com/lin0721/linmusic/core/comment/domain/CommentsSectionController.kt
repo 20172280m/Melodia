@@ -326,7 +326,7 @@ class CommentsSectionController(
 
     // author 用于服务端未按预期返回新评论对象时，本地兜底构造一条乐观展示的评论——
     fun submitComment(content: String, author: CommentUser) {
-        if (content.isBlank()) return
+        if (content.isBlank() || !hasActiveSource()) return
         _composerState.value = CommentComposerState.Submitting
         val requestTarget = currentTarget
         val requestThreadId = threadId
@@ -369,7 +369,7 @@ class CommentsSectionController(
     }
 
     fun submitReply(parentCommentId: Long, content: String, author: CommentUser) {
-        if (content.isBlank()) return
+        if (content.isBlank() || !hasActiveSource()) return
         _composerState.value = CommentComposerState.Submitting
         val requestTarget = currentTarget
         val requestThreadId = threadId
@@ -543,6 +543,31 @@ class CommentsSectionController(
     fun closeFloor() {
         _floorState.value = CommentFloorState.Idle
     }
+
+    // 仅重置楼层与输入态，用于重开同一首歌时保留已加载列表
+    fun resetTransientUi() {
+        _floorState.value = CommentFloorState.Idle
+        _composerState.value = CommentComposerState.Idle
+    }
+
+    // 切歌或关闭弹层时复位状态，避免异步解析期间残留上一首的列表、错误或楼层
+    fun reset() {
+        threadId = ""
+        currentTarget = null
+        currentKugouSpecialId = null
+        currentSortType = CommentSortType.RECOMMEND
+        currentPageNo = 1
+        currentFloorPageNo = 1
+        currentFloorCursor = null
+        currentFloorTotal = 0
+        currentFloorLoaded = 0
+        sortCache.clear()
+        _floorState.value = CommentFloorState.Idle
+        _composerState.value = CommentComposerState.Idle
+        _commentsState.value = CommentsState.Loading(sortType = CommentSortType.RECOMMEND)
+    }
+
+    fun hasActiveSource(): Boolean = currentTarget != null || threadId.isNotEmpty()
 
     private fun fetchFloor(ownerComment: CommentItem, time: Long, pageNo: Int, append: Boolean) {
         val requestTarget = currentTarget

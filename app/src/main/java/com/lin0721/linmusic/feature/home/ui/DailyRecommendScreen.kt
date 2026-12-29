@@ -83,6 +83,8 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import com.lin0721.linmusic.LocalBottomOverlayInset
 import com.lin0721.linmusic.LocalGlobalOverlayOpen
+import com.lin0721.linmusic.LocalOpenSongComments
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.i18n.strings.HomeStrings
@@ -798,6 +800,8 @@ private fun DailyRecommendReadyContent(
     }
 
     activeMoreTrack?.let { track ->
+        val openSongComments = LocalOpenSongComments.current
+        val commentRequest = remember(track) { SongCommentRequests.fromTrack(track) }
         PlaylistSongOptionsSheet(
             track = track,
             isLiked = track.id in likedSongIds,
@@ -825,6 +829,7 @@ private fun DailyRecommendReadyContent(
             } else {
                 null
             },
+            onCommentsClick = commentRequest?.let { req -> { openSongComments(req) } },
             onShareClick = { shareTarget = it }
         )
     }

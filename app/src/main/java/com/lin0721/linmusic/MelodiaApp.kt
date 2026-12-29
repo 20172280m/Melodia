@@ -153,6 +153,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import com.lin0721.linmusic.core.auth.AccountEvents
 import com.lin0721.linmusic.core.auth.UserPreferences
+import com.lin0721.linmusic.core.comment.domain.SongCommentController
 import com.lin0721.linmusic.feature.message.ui.PrivateConversationPreviewStore
 import com.lin0721.linmusic.core.auth.AccountSwitchReason
 import com.lin0721.linmusic.core.auth.SessionMonitor
@@ -285,6 +286,11 @@ fun MelodiaApp() {
     val viewModel: HomeViewModel = koinViewModel()
     val libraryViewModel: LibraryViewModel = koinViewModel()
     val settingsPreferences: SettingsPreferences = koinInject()
+    val songCommentController: SongCommentController = koinInject()
+    val activeSongComment by songCommentController.activeRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(songCommentController) {
+        songCommentController.toastEvent.collect { ToastManager.showToast(it) }
+    }
     val bottomBarLayout by settingsPreferences.bottomBarLayout.collectAsStateWithLifecycle(initialValue = BottomBarLayout.DEFAULT)
     val bottomBarIconOnly by settingsPreferences.bottomBarIconOnly.collectAsStateWithLifecycle(initialValue = false)
     val bottomBarGradient by settingsPreferences.bottomBarGradient.collectAsStateWithLifecycle(initialValue = false)
@@ -1063,13 +1069,13 @@ fun MelodiaApp() {
     )
 
     // 面板停靠左侧时左边缘被面板占住，边缘拉出侧边栏会和面板内的拖动手势冲突
-    val isEdgeSwipeBlocked = (usePanel && isPanelAtStart && isPanelShown) || coverPreviewState.current != null
+    val isEdgeSwipeBlocked = (usePanel && isPanelAtStart && isPanelShown) || coverPreviewState.current != null || activeSongComment != null
     val isSidebarScrimVisible by remember(sidebar) { derivedStateOf { sidebar.progress > 0f } }
     // 主页任意位置右滑拉出侧栏；横向列表滚到最左后的继续右滑由 homeHandoffConnection 接管
     val isHomeSwipeEnabled = navigation.currentScreen == Screen.Home &&
         !playerSheet.isOpen && !showRecognition &&
         !isLoginScreenVisible && !showSidebarWebLogin && !(usePanel && isPanelShown) &&
-        coverPreviewState.current == null
+        coverPreviewState.current == null && activeSongComment == null
     SideEffect { sidebar.isHomeHandoffEnabled = isHomeSwipeEnabled }
     val isDrawerDraggable = sidebar.isOpen || isHomeSwipeEnabled ||
         (sidebar.isTouchStartingAtEdge && !isEdgeSwipeBlocked)
@@ -1081,7 +1087,8 @@ fun MelodiaApp() {
         LocalMelodiaPlayerPanelAtStart provides isPanelAtStart,
         LocalCoverPreview provides coverPreviewState,
         LocalShowSongVipBadge provides showSongVipBadge,
-        LocalShowSongTranslation provides showSongTranslation
+        LocalShowSongTranslation provides showSongTranslation,
+        LocalOpenSongComments provides songCommentController::open
     ) {
     Box(
         modifier = Modifier
@@ -1205,7 +1212,9 @@ fun MelodiaApp() {
                 CompositionLocalProvider(
                     LocalBottomOverlayInset provides bottomOverlayHeight,
                     LocalMiniPlayerSuppressor provides miniPlayerSuppressor,
-                    LocalGlobalOverlayOpen provides (playerSheet.isOpen || sidebar.isOpen || coverPreviewState.current != null)
+                    LocalGlobalOverlayOpen provides (
+                        playerSheet.isOpen || sidebar.isOpen || coverPreviewState.current != null || activeSongComment != null
+                    )
                 ) {
                     Box(
                         modifier = Modifier
@@ -1658,6 +1667,34 @@ fun MelodiaApp() {
             )
         }
 
+        GlobalSongCommentOverlay(
+            controller = songCommentController,
+            isLoginOverlayOpen = showSidebarLoginSheet || platformLoginSheet != null || showSidebarWebLogin,
+            onUserClick = { uid ->
+                if (playerSheet.isOpen) {
+                    navigation.resetPlayerNavigation()
+                    playerSheet.animateTo(false, 0f)
+                }
+                if (isPanelFullscreen) {
+                    isPanelFullscreen = false
+                }
+                navigation.openProfile(uid)
+            },
+            onRequireNeteaseLogin = {
+                sidebarLoginAddAccount = false
+                showSidebarLoginSheet = true
+            },
+            onRequirePlatformLogin = { platform ->
+                if (platform in enabledPlatforms) {
+                    platformLoginAddAccount = false
+                    platformLoginSheet = platform
+                } else {
+                    ToastManager.showToast(PlatformMessages.loginPlatformFirstHomeToast(platform))
+                }
+            },
+            modifier = Modifier.zIndex(3f)
+        )
+
         if (showSidebarLoginSheet) {
             LoginBottomSheet(
                 onDismiss = { showSidebarLoginSheet = false },
@@ -1715,6 +1752,7 @@ fun MelodiaApp() {
 
         AnimatedVisibility(
             visible = showSidebarWebLogin,
+            modifier = Modifier.zIndex(4f),
             enter = slideInVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeIn(uiTween(ScreenSlideDurationMs)),
             exit = slideOutVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeOut(uiTween(ScreenSlideDurationMs))
         ) {

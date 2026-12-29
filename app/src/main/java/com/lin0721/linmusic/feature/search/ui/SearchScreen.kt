@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lin0721.linmusic.LocalGlobalOverlayOpen
+import com.lin0721.linmusic.LocalOpenSongComments
+import com.lin0721.linmusic.core.comment.domain.SongCommentRequests
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.model.Track
@@ -419,7 +421,11 @@ fun SearchScreen(
         var shareTarget by remember { mutableStateOf<Triple<Track, Boolean, String?>?>(null) }
 
         optionsTrack?.let { track ->
+            val openSongComments = LocalOpenSongComments.current
             val unified = unifiedTracks[track.id]
+            val commentRequest = remember(track, unified) {
+                SongCommentRequests.fromTrack(track, unified = unified)
+            }
             val trackPlatform = unified?.platform ?: MusicPlatform.NETEASE
             val artistEntityIds = remember(unified) {
                 unified?.artists?.mapNotNull { artist ->
@@ -453,6 +459,7 @@ fun SearchScreen(
                 },
                 showArtistOption = if (unified != null) artistEntityIds.isNotEmpty() else track.ar.any { it.id > 0L },
                 showAlbumOption = if (unified != null) albumEntityIds.isNotEmpty() else track.al.id > 0L,
+                onCommentsClick = commentRequest?.let { req -> { openSongComments(req) } },
                 onShareClick = { clicked ->
                     val isNetease = clicked.id > 0L && (unified == null || unified.platform == MusicPlatform.NETEASE)
                     val link = unified?.let(SongShareLink::from)
@@ -467,6 +474,10 @@ fun SearchScreen(
         }
 
         externalOptionsTrack?.let { external ->
+            val openSongComments = LocalOpenSongComments.current
+            val commentRequest = remember(external) {
+                SongCommentRequests.fromExternal(external)
+            }
             PlaylistSongOptionsSheet(
                 track = external.toPlaylistTrack(),
                 isLiked = false,
@@ -484,6 +495,7 @@ fun SearchScreen(
                 showLikeOption = false,
                 showArtistOption = false,
                 showAlbumOption = false,
+                onCommentsClick = { openSongComments(commentRequest) },
                 onShareClick = { clicked ->
                     shareTarget = Triple(clicked, false, SongShareLink.from(external))
                 },

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,7 +71,9 @@ fun CommentFullScreen(
     onRequireLogin: () -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
-    bottomOverlayInset: Dp = 0.dp
+    bottomOverlayInset: Dp = 0.dp,
+    songTitle: String? = null,
+    songArtist: String? = null
 ) {
     var replyTarget by remember { mutableStateOf<CommentItem?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -100,12 +103,34 @@ fun CommentFullScreen(
                     tint = MelodiaColors.TextPrimary
                 )
             }
-            Text(
-                text = titleText,
-                color = MelodiaColors.TextPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = MelodiaSpacing.sm),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = titleText,
+                    color = MelodiaColors.TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!songTitle.isNullOrBlank()) {
+                    val subtitle = listOfNotNull(
+                        songTitle.takeIf { it.isNotBlank() },
+                        songArtist?.takeIf { it.isNotBlank() }
+                    ).joinToString(" - ")
+                    Text(
+                        text = subtitle,
+                        color = MelodiaColors.TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             Box(modifier = Modifier.size(40.dp))
         }
 
