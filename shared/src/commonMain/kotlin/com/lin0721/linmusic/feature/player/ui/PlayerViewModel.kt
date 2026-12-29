@@ -48,6 +48,7 @@ import com.lin0721.linmusic.core.ui.components.CollectPromptEvent
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectItem
 import com.lin0721.linmusic.core.ui.components.PlaylistCollectState
 import com.lin0721.linmusic.feature.playlist.domain.SongCollectDelegate
+import com.lin0721.linmusic.feature.playlist.domain.TrackWorkInfo
 import com.lin0721.linmusic.feature.podcast.domain.PodcastProgressEntry
 import com.lin0721.linmusic.feature.podcast.ui.PodcastPlayerController
 import com.lin0721.linmusic.feature.podcast.ui.PodcastPlayerState
@@ -56,6 +57,7 @@ import com.lin0721.linmusic.feature.player.data.PlayerRepository
 import com.lin0721.linmusic.core.player.PersonalFmMode
 import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.QueueItem
+import com.lin0721.linmusic.feature.player.domain.CurrentTrackWorkSource
 import com.lin0721.linmusic.feature.player.domain.SongWikiData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -192,7 +194,8 @@ class PlayerViewModel(
     private val artistAvatarResolver: ArtistAvatarResolver? = null,
     private val platformEnablement: PlatformEnablement = PlatformEnablement(settingsPreferences),
     private val platformArtistRouter: PlatformArtistRouter? = null,
-    private val qqPlaybackService: QqPlaybackService? = null
+    private val qqPlaybackService: QqPlaybackService? = null,
+    trackWorkSource: CurrentTrackWorkSource? = null
 ) : ViewModel() {
 
     // 当前正在播放曲目所属的音质设置平台（非三大平台统一归到网易云）
@@ -493,6 +496,8 @@ class PlayerViewModel(
 
     private val _songDetailState = MutableStateFlow(PlayerSongDetailState())
     val songDetailState: StateFlow<PlayerSongDetailState> = _songDetailState.asStateFlow()
+
+    val currentTrackWork: StateFlow<TrackWorkInfo?> = trackWorkSource?.current ?: MutableStateFlow(null)
 
     private val commentsController = CommentsSectionController(
         scope = viewModelScope,
