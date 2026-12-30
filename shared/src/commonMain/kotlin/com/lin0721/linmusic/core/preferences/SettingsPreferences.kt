@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.lin0721.linmusic.core.AppEnvironment
 import com.lin0721.linmusic.core.auth.UserPreferences
+import com.lin0721.linmusic.core.comment.CommentBlockStore
 import com.lin0721.linmusic.core.i18n.AppLanguage
 import com.lin0721.linmusic.core.kugou.KugouClientMode
 import com.lin0721.linmusic.core.lanlink.LanLinkPlaybackMode
@@ -63,6 +64,8 @@ class SettingsPreferences(
     private val userPreferences: UserPreferences? = null,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : LanLinkPlaybackModeStore {
+
+    val commentBlockStore = CommentBlockStore(dataStore)
 
     companion object {
         // 旧全局音质键仅作首次迁移回退，不再写入
