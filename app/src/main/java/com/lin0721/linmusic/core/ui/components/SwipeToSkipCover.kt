@@ -67,7 +67,8 @@ class SwipeToSkipCoverState {
     var offsetX by mutableFloatStateOf(0f)
         internal set
     var containerWidthPx by mutableFloatStateOf(0f)
-    internal var settleJob: Job? = null
+    internal var settleJob by mutableStateOf<Job?>(null)
+        private set
     internal var isDragActive by mutableStateOf(false)
     private var syncedKey: Any? = null
     private var lastPreviousKey: Any? = null
@@ -79,16 +80,27 @@ class SwipeToSkipCoverState {
     private var queueWasAhead = false
     // 拖拽确认时的队列位置，位置变了且 key 已追上即视为切歌落地
     private var confirmedQueueIndex: Int? = null
+    // 收尾动画期间也可能切歌后又回到原位置，记录已观察到的队列移动
+    private var confirmedQueueMoved = false
     private var lastQueueIndex: Int? = null
 
     // 预览内容不跟着刷新，等 syncCurrentKey 探测到曲目真正切换完成后再放开
     var isTransitioning by mutableStateOf(false)
         private set
 
+    internal fun trackSettleJob(job: Job) {
+        settleJob = job
+        // Job.isActive 本身不可观察，收尾结束时清空状态以触发重组和同步。
+        job.invokeOnCompletion {
+            if (settleJob === job) settleJob = null
+        }
+    }
+
     fun beginTransition() {
         isTransitioning = true
         isDragConfirmed = true
         confirmedQueueIndex = lastQueueIndex
+        confirmedQueueMoved = false
     }
 
     // 撤销成功：这次过渡等同于没发生过，立刻解冻
@@ -113,6 +125,10 @@ class SwipeToSkipCoverState {
         queueTarget: SwipeQueueTarget? = null
     ): SwipeDirection? {
         lastQueueIndex = queueTarget?.index
+        val confirmed = confirmedQueueIndex
+        if (confirmed != null && queueTarget != null && queueTarget.index != confirmed) {
+            confirmedQueueMoved = true
+        }
         // 拖拽或收尾动画正握着 offsetX，这次同步先跳过，等手势彻底结束再处理
         if (isDragActive || settleJob?.isActive == true) return null
         if (syncedKey != key) {
@@ -156,13 +172,13 @@ class SwipeToSkipCoverState {
 
     private fun hasQueueSettled(queueTarget: SwipeQueueTarget?): Boolean {
         if (queueWasAhead) return true
-        val confirmed = confirmedQueueIndex ?: return false
-        return queueTarget != null && queueTarget.index != confirmed
+        return queueTarget != null && confirmedQueueMoved
     }
 
     private fun resetFreezeTracking() {
         queueWasAhead = false
         confirmedQueueIndex = null
+        confirmedQueueMoved = false
     }
 }
 
@@ -192,7 +208,7 @@ private fun settleSwipe(
     if (confirmNext || confirmPrevious) {
         state.beginTransition()
     }
-    state.settleJob = scope.launch {
+    state.trackSettleJob(scope.launch {
         when {
             confirmNext -> {
                 animate(state.offsetX, -containerWidthPx, velocity, motion.spec(SwipeCoverSpringSpec)) { value, _ ->
@@ -216,7 +232,7 @@ private fun settleSwipe(
                 }
             }
         }
-    }
+    })
 }
 
 // 挂在手势捕获区域、上的横向拖拽 Modifier，
@@ -310,19 +326,22 @@ fun SwipeToSkipCover(
     var queueWasAhead by remember { mutableStateOf(false) }
     // 拖拽确认时的队列位置，位置变了且 key 已追上即视为切歌落地
     var confirmedQueueIndex by remember { mutableStateOf<Int?>(null) }
+    // 收尾动画期间也可能切歌后又回到原位置，记录已观察到的队列移动
+    var confirmedQueueMoved by remember { mutableStateOf(false) }
     val latestQueueIndex by rememberUpdatedState(queueTarget?.index)
     val latestOnLongClick by rememberUpdatedState(onLongClick)
     var primaryCoverBounds by remember { mutableStateOf<CoverPreviewBounds?>(null) }
     val gestureBusy = isDragActive || settleJob?.isActive == true
+    val confirmed = confirmedQueueIndex
+    if (confirmed != null && queueTarget != null && queueTarget.index != confirmed) {
+        confirmedQueueMoved = true
+    }
     // 冻结判据只看队列是否先行：相邻曲目与当前同 key（重复曲目、循环回绕）不代表切歌中
     if (queueTarget?.isAheadOf(currentKey) == true) {
         isTransitioning = true
         queueWasAhead = true
     } else if (isTransitioning && !gestureBusy && syncedKey == currentKey) {
-        val confirmed = confirmedQueueIndex
-        val queueSettled = queueWasAhead ||
-            (confirmed != null && queueTarget != null && queueTarget.index != confirmed)
-        if (queueSettled) {
+        if (queueWasAhead || confirmedQueueMoved) {
             // key 没变但队列已落地（相邻同一首歌、或切歌失败退回），下面的 key 同步不会执行，在这里解冻；
             // 按钮切歌时队列可能晚到，不能打断正在跑的滑入动画
             if (isDragConfirmed) offsetX = 0f
@@ -330,6 +349,7 @@ fun SwipeToSkipCover(
             isDragConfirmed = false
             queueWasAhead = false
             confirmedQueueIndex = null
+            confirmedQueueMoved = false
         }
     }
     // 曲目刚换还没同步时先不刷新，下面要靠旧的邻居判断滑入方向
@@ -382,6 +402,7 @@ fun SwipeToSkipCover(
         isDragConfirmed = false
         queueWasAhead = false
         confirmedQueueIndex = null
+        confirmedQueueMoved = false
     }
     LaunchedEffect(pendingSlideInKey) {
         if (pendingSlideInKey != null) {
@@ -428,8 +449,9 @@ fun SwipeToSkipCover(
                                 isTransitioning = true
                                 isDragConfirmed = true
                                 confirmedQueueIndex = latestQueueIndex
+                                confirmedQueueMoved = false
                             }
-                            settleJob = scope.launch {
+                            val job = scope.launch {
                                 when {
                                     confirmNext -> {
                                         animate(offsetX, -containerWidthPx, velocity, motion.spec(SwipeCoverSpringSpec)) { value, _ ->
@@ -453,12 +475,18 @@ fun SwipeToSkipCover(
                                                 isDragConfirmed = false
                                                 queueWasAhead = false
                                                 confirmedQueueIndex = null
+                                                confirmedQueueMoved = false
                                             } else {
                                                 isDragConfirmed = false
                                             }
                                         }
                                     }
                                 }
+                            }
+                            settleJob = job
+                            // 动画结束不会自行触发重组，清空后才能补上被跳过的同步
+                            job.invokeOnCompletion {
+                                if (settleJob === job) settleJob = null
                             }
                         }
                     )
