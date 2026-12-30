@@ -1,5 +1,6 @@
 package com.lin0721.linmusic.desktop.ui.playlist
 
+import com.lin0721.linmusic.core.download.yearFromEpochMillis
 import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.plugin.isPluginCollectionId
@@ -1093,7 +1094,9 @@ private fun PlaylistHero(
     }
     val avatarUrl = if (isAlbum) null else playlist.creator?.avatarUrl
     val creatorId = playlist.creator?.userId?.takeIf { !isAlbum && !isKugou && it > 0 }
+    val year = if (isAlbum) yearFromEpochMillis(playlist.albumPublishTime) else 0
     val summary = buildString {
+        if (year > 0) append("$year · ")
         append(S.explore.newWorks.trackCountPrefix(count))
         if (totalMs != null) append("，${formatTotalDuration(totalMs)}")
     }
