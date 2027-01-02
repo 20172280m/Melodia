@@ -1700,6 +1700,7 @@ private fun FullPlayerScreenContent(
         )
 
         FullPlayerCommentOverlays(
+            isPlayerOpen = isPlayerOpen,
             showCommentsSheet = overlays.showCommentsSheet,
             showCommentFloor = overlays.showCommentFloor,
             commentsState = commentsState,
@@ -2832,6 +2833,7 @@ private fun FullPlayerSheetsHost(
 
 @Composable
 private fun FullPlayerCommentOverlays(
+    isPlayerOpen: Boolean,
     showCommentsSheet: Boolean,
     showCommentFloor: Boolean,
     commentsState: CommentsState,
@@ -2848,6 +2850,7 @@ private fun FullPlayerCommentOverlays(
     onOpenFloor: (CommentItem) -> Unit,
     onCloseFloor: () -> Unit
 ) {
+    val commentTrack by viewModel.commentTrack.collectAsStateWithLifecycle()
     val commentSuccess = commentsState as? CommentsState.Success
     val commentPlatform = commentSuccess?.platform ?: MusicPlatform.NETEASE
     val currentCommentUserId = commentViewerId(commentPlatform, neteaseUserId, platformAccounts)
@@ -2864,6 +2867,7 @@ private fun FullPlayerCommentOverlays(
                 .fillMaxSize()
                 .backDismissPreview(commentsBackDismissState, TransformOrigin(0.5f, 1f))
         ) {
+            HoldCommentsWhile(isPlayerOpen, viewModel)
             CommentFullScreen(
                 commentsState = commentsState,
                 currentUserId = currentCommentUserId,
@@ -2887,7 +2891,9 @@ private fun FullPlayerCommentOverlays(
                 },
                 onRequireLogin = requireCommentLogin,
                 onLoadMore = viewModel::loadMoreComments,
-                onRetry = { viewModel.retryComments() }
+                onRetry = { viewModel.retryComments() },
+                songTitle = commentTrack?.title,
+                songArtist = commentTrack?.artist
             )
         }
     }
@@ -2902,6 +2908,7 @@ private fun FullPlayerCommentOverlays(
                 .fillMaxSize()
                 .backDismissPreview(commentFloorBackDismissState, TransformOrigin(0.5f, 1f))
         ) {
+            HoldCommentsWhile(isPlayerOpen, viewModel)
             CommentFloorScreen(
                 floorState = floorState,
                 commentsState = commentSuccess,
@@ -2920,6 +2927,15 @@ private fun FullPlayerCommentOverlays(
                 isLikeClickable = commentSuccess?.canLike ?: true
             )
         }
+    }
+}
+
+// 放在评论页内容里，退场动画播完才松开，避免关闭时闪成下一首的评论
+@Composable
+private fun HoldCommentsWhile(isPlayerOpen: Boolean, viewModel: PlayerViewModel) {
+    DisposableEffect(isPlayerOpen, viewModel) {
+        if (isPlayerOpen) viewModel.holdComments()
+        onDispose { if (isPlayerOpen) viewModel.releaseComments() }
     }
 }
 
